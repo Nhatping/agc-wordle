@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AGC Wordle — Deploy hợp đồng</title>
+<meta name="description" content="Deploy AGCWordle từ trình duyệt MetaMask trên điện thoại — không ai giữ key của bạn.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="app-header">
+  <div class="lang-switch"><button id="lang-toggle" type="button">English</button></div>
+  <h1>AGC WORDLE <span class="dot">— DEPLOY</span></h1>
+  <p data-i18n="tagline">Deploy hợp đồng AGCWordle từ ví MetaMask của chính bạn. Trang này không bao giờ giữ key hay seed phrase của bạn.</p>
+  <div class="pill-row">
+    <span class="pill accent">BẠN TỰ DEPLOY — KHÔNG AI THAY</span>
+    <span class="pill">TESTNET TRƯỚC, MAINNET SAU</span>
+  </div>
+</header>
+
+<main>
+  <div class="panel">
+    <h2 data-i18n="step1Title">1. Chọn mạng</h2>
+    <p>
+      <label for="net-select" data-i18n="netLabel">Mạng</label>
+      <select id="net-select">
+        <option value="97" data-i18n="netTest">BSC Testnet (97) — thử nghiệm, tBNB miễn phí</option>
+        <option value="56" data-i18n="netMain">BSC Mainnet (56) — tiền thật</option>
+      </select>
+    </p>
+    <div class="notice danger" id="mainnet-warn" hidden>
+      <strong data-i18n="mainnetWarnTitle">⛔ MAINNET — ĐỪNG VỘI.</strong>
+      <span data-i18n="mainnetWarnText">Deploy mainnet tốn BNB thật. Chỉ deploy mainnet sau khi: (1) đã deploy + chơi thử xong trên testnet, (2) Muse báo phí gas chính xác, (3) bạn nói Ok với bản preview đó. Trang này không bao giờ tự deploy — nút Deploy chỉ bật sau khi bạn tick xác nhận bên dưới.</span>
+    </div>
+    <p>
+      <button id="wallet-connect" type="button" data-i18n="connectWallet">Kết nối ví</button>
+      <span class="small muted" id="wallet-status" data-i18n="notConnected">Chưa kết nối.</span>
+    </p>
+    <p class="small muted" data-i18n="walletNote">Kiểm tra kỹ địa chỉ ví hiện ra phải là ví deploy của bạn. Deploy từ ví sai là mất quyền owner — không sửa được.</p>
+  </div>
+
+  <div class="panel">
+    <h2 data-i18n="step2Title">2. Kiểm tra bytecode + địa chỉ cố định</h2>
+    <p class="muted" data-i18n="bytecodeIntro">Bytecode dưới đây được copy y nguyên từ file build đã compile (solc 0.8.20, optimizer 200 runs, 61/61 test pass) — trang này không biên dịch lại, không sửa gì.</p>
+    <dl class="kv">
+      <dt data-i18n="compilerLabel">Compiler</dt><dd>solc 0.8.20+commit.a1b79de6 · optimizer 200 runs</dd>
+      <dt data-i18n="bytecodeLabel">Bytecode</dt><dd id="bytecode-info">—</dd>
+      <dt data-i18n="ctorLabel">Constructor</dt><dd data-i18n="ctorText">Không có tham số — constructor chỉ gán owner = người deploy.</dd>
+    </dl>
+    <div class="notice">
+      <strong data-i18n="hardcodedTitle">AGC + Agent ID registry là hằng số trong code, không phải tham số constructor.</strong>
+      <span data-i18n="hardcodedText">Hai địa chỉ dưới đây đã ghi cứng trong AGCWordle.sol và đã được kiểm chứng on-chain. Bạn không cần nhập gì — nhưng hãy đối chiếu 1 lần trước khi deploy; nếu khác thì dừng lại và báo cho Muse.</span>
+      <dl class="kv">
+        <dt>AGC token</dt><dd class="mono">0x63dea5aCdbE1F27c968907D08610A5f0A0284bA6</dd>
+        <dt>Agent ID registry</dt><dd class="mono">0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2 data-i18n="step3Title">3. Xem trước phí gas rồi mới deploy</h2>
+    <p>
+      <button id="gas-preview" type="button" data-i18n="gasPreviewBtn">Xem trước phí gas</button>
+      <span class="small muted" id="gas-status"></span>
+    </p>
+    <dl class="kv">
+      <dt data-i18n="gasEstLabel">Gas ước tính</dt><dd id="gas-est">—</dd>
+      <dt data-i18n="gasPriceLabel">Giá gas</dt><dd id="gas-price">—</dd>
+      <dt data-i18n="costBnbLabel">Chi phí (BNB)</dt><dd id="cost-bnb">—</dd>
+      <dt data-i18n="costUsdLabel">Chi phí (USDT)</dt><dd id="cost-usd">—</dd>
+      <dt data-i18n="gasRefLabel">Tham khảo (đo ở local)</dt><dd>1.895.953 gas ≈ 0,00569 BNB ở 3 gwei (đo trên bản build cũ — xem preview trên trang để có số mới nhất)</dd>
+    </dl>
+    <div class="check-row" id="mainnet-confirm-row" hidden>
+      <input type="checkbox" id="mainnet-confirm">
+      <label for="mainnet-confirm" data-i18n="mainnetConfirm">Tôi đã đọc cảnh báo mainnet, đã test xong testnet, và đồng ý deploy mainnet với phí trên.</label>
+    </div>
+    <p>
+      <button id="deploy-btn" type="button" data-i18n="deployBtn" disabled>Deploy AGCWordle</button>
+    </p>
+    <p class="small" id="deploy-status" role="status"></p>
+  </div>
+
+  <div class="panel" id="result-panel" hidden>
+    <h2 data-i18n="doneTitle">✅ Deploy xong</h2>
+    <dl class="kv">
+      <dt data-i18n="deployedLabel">Địa chỉ hợp đồng</dt><dd id="deployed-addr" class="mono">—</dd>
+      <dt data-i18n="txLabel">Giao dịch</dt><dd id="deployed-tx">—</dd>
+      <dt data-i18n="blockLabel">Block</dt><dd id="deployed-block">—</dd>
+    </dl>
+    <p><button id="copy-config" type="button" class="secondary" data-i18n="copyConfig">Sao chép dòng config để dán vào site/config.js</button>
+    <span class="small muted" id="copy-status"></span></p>
+    <pre class="mono small" id="config-snippet"></pre>
+    <h3 data-i18n="verifyTitle">Xác minh trên BscScan (verify)</h3>
+    <ol>
+      <li data-i18n="verify1">Mở địa chỉ hợp đồng trên BscScan (link ở trên) → tab Contract → Verify and Publish.</li>
+      <li data-i18n="verify2">Compiler Type: Solidity (Single file) · Compiler Version: v0.8.20+commit.a1b79de6 · License: MIT · Optimization: Yes, 200 runs.</li>
+      <li data-i18n="verify3">Dán toàn bộ nội dung file <span class="mono">contracts/AGCWordle.flattened.sol</span> vào ô source, xong captcha, bấm Verify and Publish. Thành công sẽ hiện “Successfully verified”.</li>
+      <li data-i18n="verify4">Nếu báo bytecode mismatch: kiểm tra lại phiên bản compiler và optimizer runs (200) — hai cái này là nguyên nhân thường gặp nhất.</li>
+    </ol>
+    <h3 data-i18n="nextTitle">Việc tiếp theo</h3>
+    <ol>
+      <li data-i18n="next1">Dán địa chỉ vào <span class="mono">site/config.js</span> (dòng đã sao chép ở trên) + điền số block deploy vào <span class="mono">DEPLOY_BLOCK_TESTNET / DEPLOY_BLOCK_MAINNET</span>.</li>
+      <li data-i18n="next2">Deploy worker feedback rồi điền <span class="mono">WORKER_BASE_URL</span> vào <span class="mono">site/config.js</span>.</li>
+      <li data-i18n="next3">Publish site lên GitHub Pages, chơi thử 1 vòng trên testnet (commit → đoán → reveal → settle) rồi mới tính mainnet.</li>
+    </ol>
+  </div>
+
+  <p class="muted small"><a href="../index.html">← Trang chơi</a> · <a href="README.md">README — các bước chi tiết</a></p>
+</main>
+
+<footer>
+  <p data-i18n-html="footer">AGC Wordle — trang deploy. Không giữ key, không tự deploy. Bytecode từ <span class="mono">contracts/build/AGCWordle.json</span> (solc 0.8.20, optimizer 200 runs). Xem <a href="README.md">README.md</a> để biết các bước chi tiết.</p>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<script src="deploy.js"></script>
+</body>
+</html>
