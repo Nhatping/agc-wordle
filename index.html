@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AGC Wordle — Đoán từ 4–8 chữ cái, thắng AGC</title>
+<meta name="description" content="AGC Wordle: 3 vòng mỗi ngày, mỗi lượt đoán 10.000 AGC, chỉ dành cho người có Binance Agent ID (.ai).">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="app-header">
+  <div class="lang-switch"><button id="lang-toggle" type="button">English</button></div>
+  <h1>AGC WORDLE<span class="dot">_</span></h1>
+  <p data-i18n="tagline">Đoán từ 4–8 chữ cái. 3 vòng mỗi ngày. Thắng chia pool AGC.</p>
+  <div class="pill-row">
+    <span class="pill accent">BSC · AGENT ID (.ai) REQUIRED</span>
+    <span class="pill">10.000 AGC / LƯỢT ĐOÁN</span>
+    <span class="pill">6 LƯỢT / VÒNG</span>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="AGC Wordle sections">
+  <button id="tab-btn-play" class="active" role="tab" aria-selected="true" data-tab="play" data-i18n="tabPlay">Chơi</button>
+  <button id="tab-btn-board" role="tab" aria-selected="false" data-tab="board" data-i18n="tabBoard">Bảng xếp hạng</button>
+  <button id="tab-btn-rules" role="tab" aria-selected="false" data-tab="rules" data-i18n="tabRules">Luật chơi</button>
+  <button id="tab-btn-claim" role="tab" aria-selected="false" data-tab="claim" data-i18n="tabClaim">Nhận thưởng</button>
+</nav>
+
+<main>
+
+  <!-- ============ PLAY ============ -->
+  <section id="tab-play" class="tab active" role="tabpanel" aria-labelledby="tab-btn-play">
+    <div class="panel">
+      <h2 data-i18n="playTitle">Chơi — hôm nay (giờ UTC)</h2>
+      <p class="muted"><span data-i18n="dayLabel">Ngày UTC:</span> <span class="mono" id="today-day">—</span>
+        · <span data-i18n="nextDayLabel">Vòng mới sau:</span> <span class="mono" id="countdown">—</span></p>
+      <p>
+        <label for="net-select" data-i18n="netLabel">Mạng</label>
+        <select id="net-select">
+          <option value="56" data-i18n="netMain">BSC Mainnet (56) — tiền thật</option>
+          <option value="97" data-i18n="netTest">BSC Testnet (97) — thử nghiệm</option>
+        </select>
+      </p>
+      <p>
+        <button id="wallet-connect" type="button" data-i18n="connectWallet">Kết nối ví</button>
+        <span class="small muted" id="wallet-status" data-i18n="notConnected">Chưa kết nối — vẫn xem được pool và luật chơi.</span>
+      </p>
+      <p class="small muted" id="contract-line"></p>
+      <div class="notice" id="deploy-note" hidden>
+        <strong data-i18n="notDeployedTitle">Hợp đồng chưa deploy.</strong>
+        <span data-i18n="notDeployedText">Địa chỉ hợp đồng chưa có trong config.js — chưa đoán được. Pool, luật chơi và bảng xếp hạng vẫn xem được sau khi deploy.</span>
+      </div>
+      <div class="notice warn" id="agentid-note" hidden>
+        <strong data-i18n="noAgentIdTitle">Cần Binance Agent ID (.ai).</strong>
+        <span data-i18n="noAgentIdText">Ví này chưa có Agent ID nên không đoán được. Agent ID là NFT .ai của SPACE ID trên BSC — lấy ở agent-id.space.id rồi quay lại.</span>
+      </div>
+      <div class="notice" id="ref-note" hidden></div>
+      <p>
+        <button id="invite-copy" type="button" class="secondary" data-i18n="copyInvite">Sao chép link mời của tôi</button>
+        <span class="small muted" id="invite-status"></span>
+      </p>
+      <dl class="kv">
+        <dt data-i18n="myAgc">Số dư AGC của tôi</dt><dd id="my-agc">—</dd>
+        <dt data-i18n="myRefs">Người tôi đã mời (đã đoán)</dt><dd id="my-refs">—</dd>
+      </dl>
+    </div>
+    <div id="rounds"><p class="spinner">Đang tải các vòng hôm nay…</p></div>
+  </section>
+
+  <!-- ============ LEADERBOARD ============ -->
+  <section id="tab-board" class="tab" role="tabpanel" aria-labelledby="tab-btn-board">
+    <div class="panel">
+      <h2 data-i18n="boardTitle">Bảng xếp hạng — điểm mời bạn bè</h2>
+      <p class="muted" data-i18n="boardIntro">100 điểm cho mỗi người bạn mời mà đã đoán lượt đầu tiên (có trả 500 AGC cho người mời). Điểm chỉ để xếp hạng — không phải tiền, không đổi ra tiền được.</p>
+      <p>
+        <button id="board-refresh" type="button" data-i18n="refresh">Tải lại</button>
+        <span class="small muted" id="board-status"></span>
+      </p>
+      <div id="board-list"><p class="spinner">Chưa tải — bấm “Tải lại”.</p></div>
+      <h3 data-i18n="pastTitle">Các vòng đã công bố đáp án</h3>
+      <div id="past-rounds"><p class="spinner">Chưa tải.</p></div>
+    </div>
+  </section>
+
+  <!-- ============ RULES ============ -->
+  <section id="tab-rules" class="tab" role="tabpanel" aria-labelledby="tab-btn-rules">
+    <div class="panel">
+      <h2 data-i18n="rulesTitle">Luật chơi</h2>
+      <ul>
+        <li data-i18n="rule1"><b>3 vòng mỗi ngày</b> (giờ UTC, ngày = số ngày từ 1970-01-01). Mỗi vòng có 1 từ bí mật dài 4–8 chữ cái — lưới hiển thị đúng độ dài của vòng đó.</li>
+        <li data-i18n="rule2"><b>Chỉ người có Binance Agent ID (.ai)</b> mới đoán được.</li>
+        <li data-i18n="rule3"><b>10.000 AGC mỗi lượt đoán</b> — tối đa 6 lượt mỗi vòng, mỗi ví. Phải approve AGC cho hợp đồng trước (xem đúng số tiền trong ví trước khi bấm).</li>
+        <li data-i18n="rule4"><b>Trả lời ngay sau mỗi lượt:</b> xanh = đúng chữ đúng vị trí, vàng = có chữ đó nhưng sai vị trí, xám = không có chữ đó.</li>
+        <li data-i18n="rule5"><b>Chia pool:</b> người thắng chia 90% pool của vòng, theo số lượt đoán (đoán đúng lượt 1 được 6 điểm, lượt 2 được 5 điểm … lượt 6 được 1 điểm). 5% bị đốt, 5% còn lại cho vận hành (đã trừ thưởng mời bạn bè).</li>
+        <li data-i18n="rule6"><b>Không ai thắng:</b> 90% phần thắng chuyển sang cùng vòng đó ngày hôm sau (rollover).</li>
+        <li data-i18n="rule7"><b>Mời bạn bè:</b> người bạn mời đoán lượt đầu tiên, bạn nhận 500 AGC + 100 điểm xếp hạng. Chỉ tính lượt đầu tiên của mỗi người, một lần duy nhất.</li>
+        <li data-i18n="rule8"><b>Chống gian lận:</b> từ bí mật được commit (hash) trước khi chơi, công bố sau khi hết ngày. Nếu sau 24h từ lúc hết ngày mà chưa công bố đáp án, người đã đoán được hoàn lại 10.000 AGC mỗi lượt.</li>
+        <li data-i18n="rule9"><b>Nhận thưởng:</b> vòng đã settle xong thì người thắng bấm Claim trong tab “Nhận thưởng”. Mỗi vòng chỉ nhận 1 lần.</li>
+        <li data-i18n="rule10"><b>Điểm xếp hạng không phải tiền</b> — chỉ để xếp hạng, không đổi ra AGC hay BNB được.</li>
+      </ul>
+      <h3 data-i18n="feeTitle">Phí cần biết</h3>
+      <ul>
+        <li data-i18n="fee1">Mỗi lượt đoán: 10.000 AGC + phí gas BNB (lượt đầu ~190k gas, các lượt sau ~85k gas — số đo ở local, xem contracts/GAS-REPORT.md).</li>
+        <li data-i18n="fee2">Approve AGC: 1 giao dịch gas BNB, chỉ làm khi allowance chưa đủ.</li>
+        <li data-i18n="fee3">Claim / refund: 1 giao dịch gas BNB mỗi vòng.</li>
+      </ul>
+      <p class="muted small" data-i18n="riskNote">Không phải lời khuyên tài chính. AGC đã bỏ vào pool thì chỉ lấy lại bằng cách thắng vòng hoặc refund khi vòng không được công bố đáp án đúng hạn.</p>
+    </div>
+  </section>
+
+  <!-- ============ CLAIM ============ -->
+  <section id="tab-claim" class="tab" role="tabpanel" aria-labelledby="tab-btn-claim">
+    <div class="panel">
+      <h2 data-i18n="claimTitle">Nhận thưởng / Hoàn tiền</h2>
+      <p class="muted" data-i18n="claimIntro">Kết nối ví để xem các khoản có thể nhận: tiền thắng ở các vòng đã settle, hoặc hoàn tiền ở các vòng quá hạn chưa công bố đáp án.</p>
+      <p><button id="claim-refresh" type="button" data-i18n="refresh">Tải lại</button>
+      <span class="small muted" id="claim-status"></span></p>
+      <div id="claim-list"><p class="empty">Chưa kết nối ví.</p></div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <p data-i18n-html="footer">AGC Wordle — trang tĩnh, không backend. Dữ liệu đọc từ BSC public RPC + worker feedback. Không giữ key, không tự giao dịch — mọi giao dịch đều cần bạn xác nhận trong ví. Từ bí mật được commit trước, công bố sau khi hết ngày. Xem <a href="README.md">README.md</a> để biết cấu hình và trạng thái deploy.</p>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
