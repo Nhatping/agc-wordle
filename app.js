@@ -1,0 +1,830 @@
+/* AGC Wordle — game site. Vanilla JS, no build step.
+ * Reads: BSC public RPC (read-only) + feedback worker (colours only).
+ * Writes: only on explicit user clicks — approve AGC, guess, claim, refund.
+ * The wallet always asks the user to confirm every transaction.
+ * If the worker is down, guessing still works: the guess is stored locally
+ * and the page says feedback comes after the end-of-day reveal.
+ */
+"use strict";
+
+/* ---------- helpers ---------- */
+const $ = (id) => document.getElementById(id);
+const esc = (s) =>
+  String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+const isAddr = (a) => /^0x[0-9a-fA-F]{40}$/.test((a || "").trim());
+const shortAddr = (a) => (a ? a.slice(0, 6) + "…" + a.slice(-4) : "");
+const fmtAgc = (wei) => {
+  try { return Number(ethers.formatUnits(wei, 18)).toLocaleString("en-US", { maximumFractionDigits: 2 }); }
+  catch (e) { return "—"; }
+};
+const utcDay = () => Math.floor(Date.now() / 86400000);
+const ZERO = "0x0000000000000000000000000000000000000000";
+
+async function fetchJson(url, opts, timeoutMs) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs || 15000);
+  try {
+    const res = await fetch(url, Object.assign({ signal: ctrl.signal }, opts || {}));
+    const json = await res.json().catch(() => null);
+    return { ok: res.ok, status: res.status, json };
+  } catch (e) {
+    return { ok: false, status: 0, json: null, error: String(e && e.message || e) };
+  } finally { clearTimeout(t); }
+}
+
+/* ---------- language (VI default, EN toggle) ---------- */
+const I18N = {
+  en: {
+    tagline: "Guess the word — 4 to 8 letters. 3 rounds a day. Winners split the AGC pool.",
+    tabPlay: "Play", tabBoard: "Leaderboard", tabRules: "Rules", tabClaim: "Claim",
+    playTitle: "Play — today (UTC)",
+    dayLabel: "UTC day:", nextDayLabel: "Next rounds in:",
+    netLabel: "Network",
+    netMain: "BSC Mainnet (56) — real money", netTest: "BSC Testnet (97) — testing",
+    connectWallet: "Connect wallet",
+    notConnected: "Not connected — you can still view pools and rules.",
+    notDeployedTitle: "Contract not deployed yet.",
+    notDeployedText: "No contract address in config.js yet — guessing is not possible. Pools, rules and the leaderboard become available after deploy.",
+    noAgentIdTitle: "Binance Agent ID (.ai) required.",
+    noAgentIdText: "This wallet holds no Agent ID, so it cannot guess. Agent ID is the SPACE ID .ai NFT on BSC — get one at agent-id.space.id, then come back.",
+    copyInvite: "Copy my invite link",
+    myAgc: "My AGC balance", myRefs: "People I invited (guessed)",
+    refresh: "Reload",
+    boardTitle: "Leaderboard — referral points",
+    boardIntro: "100 points for each invited friend who made their first guess (the inviter also gets 500 AGC). Points are ranking-only — not money, not redeemable.",
+    pastTitle: "Rounds with revealed answers",
+    rulesTitle: "Rules",
+    rule1: "<b>3 rounds a day</b> (UTC; day = days since 1970-01-01). Each round has one secret word, 4–8 letters long — the grid shows that round's length.",
+    rule2: "<b>Only Binance Agent ID (.ai) holders</b> can guess.",
+    rule3: "<b>10,000 AGC per guess</b> — max 6 guesses per round, per wallet. Approve AGC to the contract first (check the exact amount in your wallet before confirming).",
+    rule4: "<b>Instant feedback after each guess:</b> green = right letter, right place; yellow = letter in the word, wrong place; grey = letter not in the word.",
+    rule5: "<b>Pool split:</b> winners share 90% of the round pool, weighted by attempt (correct on attempt 1 = 6 points, attempt 2 = 5 … attempt 6 = 1). 5% is burned, the remaining 5% goes to operations (minus referral rewards already paid).",
+    rule6: "<b>No winner:</b> the 90% winners' share rolls into the same round tomorrow (rollover).",
+    rule7: "<b>Referrals:</b> when your invitee makes their first-ever guess, you get 500 AGC + 100 leaderboard points. Only the first guess of each person, once.",
+    rule8: "<b>Anti-cheat:</b> the secret word is committed (hashed) before play and revealed after the day ends. If a round is still unrevealed 24h after its day ends, guessers can refund 10,000 AGC per guess.",
+    rule9: "<b>Claim:</b> after a round is settled, winners press Claim in the “Claim” tab. Once per round.",
+    rule10: "<b>Leaderboard points are not money</b> — ranking only, not convertible to AGC or BNB.",
+    feeTitle: "Fees to know",
+    fee1: "Each guess: 10,000 AGC + BNB gas (first guess ~190k gas, later guesses ~85k gas — local measurements, see contracts/GAS-REPORT.md).",
+    fee2: "Approve AGC: one BNB gas transaction, only when your allowance is too low.",
+    fee3: "Claim / refund: one BNB gas transaction per round.",
+    riskNote: "Not financial advice. AGC put into a pool only comes back by winning the round or by refund when a round misses its reveal deadline.",
+    claimTitle: "Claim / Refund",
+    claimIntro: "Connect a wallet to see what you can claim: winnings from settled rounds, or refunds from rounds past their reveal deadline.",
+    footer: "AGC Wordle — static site, no backend. Data from BSC public RPC + the feedback worker. No keys held, no auto-transactions — every transaction needs your confirmation in the wallet. The secret word is committed first and revealed after the day ends. See <a href=\"README.md\">README.md</a> for config and deploy status.",
+  },
+  vi: {
+    tagline: "Đoán từ 4–8 chữ cái. 3 vòng mỗi ngày. Thắng chia pool AGC.",
+    tabPlay: "Chơi", tabBoard: "Bảng xếp hạng", tabRules: "Luật chơi", tabClaim: "Nhận thưởng",
+    playTitle: "Chơi — hôm nay (giờ UTC)",
+    dayLabel: "Ngày UTC:", nextDayLabel: "Vòng mới sau:",
+    netLabel: "Mạng",
+    netMain: "BSC Mainnet (56) — tiền thật", netTest: "BSC Testnet (97) — thử nghiệm",
+    connectWallet: "Kết nối ví",
+    notConnected: "Chưa kết nối — vẫn xem được pool và luật chơi.",
+    notDeployedTitle: "Hợp đồng chưa deploy.",
+    notDeployedText: "Địa chỉ hợp đồng chưa có trong config.js — chưa đoán được. Pool, luật chơi và bảng xếp hạng vẫn xem được sau khi deploy.",
+    noAgentIdTitle: "Cần Binance Agent ID (.ai).",
+    noAgentIdText: "Ví này chưa có Agent ID nên không đoán được. Agent ID là NFT .ai của SPACE ID trên BSC — lấy ở agent-id.space.id rồi quay lại.",
+    copyInvite: "Sao chép link mời của tôi",
+    myAgc: "Số dư AGC của tôi", myRefs: "Người tôi đã mời (đã đoán)",
+    refresh: "Tải lại",
+    boardTitle: "Bảng xếp hạng — điểm mời bạn bè",
+    boardIntro: "100 điểm cho mỗi người bạn mời mà đã đoán lượt đầu tiên (có trả 500 AGC cho người mời). Điểm chỉ để xếp hạng — không phải tiền, không đổi ra tiền được.",
+    pastTitle: "Các vòng đã công bố đáp án",
+    rulesTitle: "Luật chơi",
+    rule1: "<b>3 vòng mỗi ngày</b> (giờ UTC, ngày = số ngày từ 1970-01-01). Mỗi vòng có 1 từ bí mật dài 4–8 chữ cái — lưới hiển thị đúng độ dài của vòng đó.",
+    rule2: "<b>Chỉ người có Binance Agent ID (.ai)</b> mới đoán được.",
+    rule3: "<b>10.000 AGC mỗi lượt đoán</b> — tối đa 6 lượt mỗi vòng, mỗi ví. Phải approve AGC cho hợp đồng trước (xem đúng số tiền trong ví trước khi bấm).",
+    rule4: "<b>Trả lời ngay sau mỗi lượt:</b> xanh = đúng chữ đúng vị trí, vàng = có chữ đó nhưng sai vị trí, xám = không có chữ đó.",
+    rule5: "<b>Chia pool:</b> người thắng chia 90% pool của vòng, theo số lượt đoán (đoán đúng lượt 1 được 6 điểm, lượt 2 được 5 điểm … lượt 6 được 1 điểm). 5% bị đốt, 5% còn lại cho vận hành (đã trừ thưởng mời bạn bè).",
+    rule6: "<b>Không ai thắng:</b> 90% phần thắng chuyển sang cùng vòng đó ngày hôm sau (rollover).",
+    rule7: "<b>Mời bạn bè:</b> người bạn mời đoán lượt đầu tiên, bạn nhận 500 AGC + 100 điểm xếp hạng. Chỉ tính lượt đầu tiên của mỗi người, một lần duy nhất.",
+    rule8: "<b>Chống gian lận:</b> từ bí mật được commit (hash) trước khi chơi, công bố sau khi hết ngày. Nếu sau 24h từ lúc hết ngày mà chưa công bố đáp án, người đã đoán được hoàn lại 10.000 AGC mỗi lượt.",
+    rule9: "<b>Nhận thưởng:</b> vòng đã settle xong thì người thắng bấm Claim trong tab “Nhận thưởng”. Mỗi vòng chỉ nhận 1 lần.",
+    rule10: "<b>Điểm xếp hạng không phải tiền</b> — chỉ để xếp hạng, không đổi ra AGC hay BNB được.",
+    feeTitle: "Phí cần biết",
+    fee1: "Mỗi lượt đoán: 10.000 AGC + phí gas BNB (lượt đầu ~190k gas, các lượt sau ~85k gas — số đo ở local, xem contracts/GAS-REPORT.md).",
+    fee2: "Approve AGC: 1 giao dịch gas BNB, chỉ làm khi allowance chưa đủ.",
+    fee3: "Claim / refund: 1 giao dịch gas BNB mỗi vòng.",
+    riskNote: "Không phải lời khuyên tài chính. AGC đã bỏ vào pool thì chỉ lấy lại bằng cách thắng vòng hoặc refund khi vòng không được công bố đáp án đúng hạn.",
+    claimTitle: "Nhận thưởng / Hoàn tiền",
+    claimIntro: "Kết nối ví để xem các khoản có thể nhận: tiền thắng ở các vòng đã settle, hoặc hoàn tiền ở các vòng quá hạn chưa công bố đáp án.",
+    footer: "AGC Wordle — trang tĩnh, không backend. Dữ liệu đọc từ BSC public RPC + worker feedback. Không giữ key, không tự giao dịch — mọi giao dịch đều cần bạn xác nhận trong ví. Từ bí mật được commit trước, công bố sau khi hết ngày. Xem <a href=\"README.md\">README.md</a> để biết cấu hình và trạng thái deploy.",
+  },
+};
+
+let currentLang = "vi";
+function tr(key) {
+  const d = I18N[currentLang] || I18N.vi;
+  return d[key] != null ? d[key] : (I18N.en[key] != null ? I18N.en[key] : key);
+}
+function applyLang(lang) {
+  if (!I18N[lang]) lang = "en";
+  currentLang = lang;
+  document.documentElement.lang = lang;
+  const dict = I18N[lang];
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const k = el.getAttribute("data-i18n");
+    if (dict[k] != null) el.textContent = dict[k];
+  });
+  document.querySelectorAll("[data-i18n-html]").forEach((el) => {
+    const k = el.getAttribute("data-i18n-html");
+    if (dict[k] != null) el.innerHTML = dict[k];
+  });
+  const toggle = $("lang-toggle");
+  if (toggle) toggle.textContent = lang === "vi" ? "English" : "Tiếng Việt";
+  try { localStorage.setItem("aw-lang", lang); } catch (e) {}
+}
+function initLang() {
+  let saved = null;
+  try { saved = localStorage.getItem("aw-lang"); } catch (e) {}
+  applyLang(saved || "vi");
+  $("lang-toggle").addEventListener("click", () => applyLang(currentLang === "vi" ? "en" : "vi"));
+}
+initLang();
+
+/* ---------- tabs ---------- */
+document.querySelectorAll("nav.tabs button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("nav.tabs button").forEach((b) => {
+      b.classList.remove("active");
+      b.setAttribute("aria-selected", "false");
+    });
+    document.querySelectorAll("section.tab").forEach((s) => s.classList.remove("active"));
+    btn.classList.add("active");
+    btn.setAttribute("aria-selected", "true");
+    $("tab-" + btn.dataset.tab).classList.add("active");
+    if (btn.dataset.tab === "board") { loadBoard(); loadPastRounds(); }
+    if (btn.dataset.tab === "claim") loadClaimList();
+  });
+});
+
+/* ---------- state ---------- */
+const CFG = AGC_WORDLE_CONFIG;
+const state = {
+  chainId: 56,
+  provider: null,        // read-only JsonRpcProvider (works without wallet)
+  signer: null,          // BrowserProvider signer (after connect)
+  browserProvider: null,
+  address: null,
+  isAgentIdHolder: null,
+  contract: null,        // read-only Contract
+  contractAddr: "",
+  roundsPerDay: CFG.ROUNDS_PER_DAY_DEFAULT,
+  day: utcDay(),
+  referrer: ZERO,
+  localGuesses: {},      // {day: {roundIndex: [{word, colors|null, tx}]}}
+  roundWordLength: {},  // {roundIndex: N} — N from getRound (0/unknown = not committed yet)
+  agcBalance: null,
+  referralCount: null,
+};
+try { state.localGuesses = JSON.parse(localStorage.getItem("aw-local-guesses") || "{}"); } catch (e) { state.localGuesses = {}; }
+function saveLocalGuesses() {
+  try { localStorage.setItem("aw-local-guesses", JSON.stringify(state.localGuesses)); } catch (e) {}
+}
+
+function contractAddressFor(chainId) {
+  return chainId === 97 ? CFG.CONTRACT_ADDRESS_TESTNET : CFG.CONTRACT_ADDRESS_MAINNET;
+}
+function rpcUrlsFor(chainId) {
+  return chainId === 97 ? CFG.BSC_TESTNET_RPC_URLS : CFG.BSC_RPC_URLS;
+}
+function readProvider() {
+  if (state.provider) return state.provider;
+  const urls = rpcUrlsFor(state.chainId);
+  state.provider = new ethers.JsonRpcProvider(urls[0]);
+  return state.provider;
+}
+
+/* ---------- referrer (?ref=) ---------- */
+(function initReferrer() {
+  const p = new URLSearchParams(location.search);
+  const ref = (p.get("ref") || "").trim();
+  if (isAddr(ref)) state.referrer = ref;
+})();
+
+/* ---------- countdown ---------- */
+function tickCountdown() {
+  const now = Date.now();
+  const nextUtc = (state.day + 1) * 86400000;
+  let ms = Math.max(0, nextUtc - now);
+  const h = Math.floor(ms / 3600000); ms -= h * 3600000;
+  const m = Math.floor(ms / 60000); ms -= m * 60000;
+  const s = Math.floor(ms / 1000);
+  const el = $("countdown");
+  if (el) el.textContent = String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  $("today-day").textContent = String(state.day);
+}
+setInterval(tickCountdown, 1000);
+
+/* ---------- network ---------- */
+const CHAIN_PARAMS = {
+  56: {
+    chainId: "0x38",
+    chainName: "BNB Smart Chain",
+    nativeCurrency: { name: "BNB", symbol: "BNB", decimals: 18 },
+    rpcUrls: CFG.BSC_RPC_URLS,
+    blockExplorerUrls: ["https://bscscan.com"]
+  },
+  97: {
+    chainId: "0x61",
+    chainName: "BNB Smart Chain Testnet",
+    nativeCurrency: { name: "tBNB", symbol: "tBNB", decimals: 18 },
+    rpcUrls: CFG.BSC_TESTNET_RPC_URLS,
+    blockExplorerUrls: ["https://testnet.bscscan.com"]
+  }
+};
+
+async function switchNetwork(chainId) {
+  state.chainId = chainId;
+  state.provider = null; // re-create read provider on the new chain
+  state.contract = null;
+  state.contractAddr = contractAddressFor(chainId);
+  $("deploy-note").hidden = !!state.contractAddr;
+  renderContractLine();
+  await refreshRounds();
+  if (state.address) await refreshWalletInfo();
+}
+
+$("net-select").addEventListener("change", async (e) => {
+  const chainId = parseInt(e.target.value, 10);
+  // If a wallet is connected, ask it to switch too.
+  if (state.browserProvider) {
+    try {
+      await state.browserProvider.send("wallet_switchEthereumChain", [{ chainId: "0x" + chainId.toString(16) }]);
+    } catch (err) {
+      if (err && err.code === 4902) {
+        try { await state.browserProvider.send("wallet_addEthereumChain", [CHAIN_PARAMS[chainId]]); }
+        catch (e2) { $("wallet-status").textContent = currentLang === "vi"
+          ? "Không thêm được mạng vào ví: " + (e2.message || e2) : "Could not add the network: " + (e2.message || e2); return; }
+      } else if (err && err.code === 4001) {
+        $("wallet-status").textContent = currentLang === "vi" ? "Bạn đã từ chối đổi mạng trong ví." : "Network switch rejected in the wallet.";
+        e.target.value = String(state.chainId); return;
+      } else {
+        $("wallet-status").textContent = currentLang === "vi" ? "Không đổi được mạng: " + (err.message || err) : "Could not switch network: " + (err.message || err);
+        e.target.value = String(state.chainId); return;
+      }
+    }
+  }
+  await switchNetwork(chainId);
+});
+
+function renderContractLine() {
+  const el = $("contract-line");
+  if (!state.contractAddr) {
+    el.textContent = currentLang === "vi"
+      ? "Hợp đồng AGCWordle: chưa deploy (xem README.md)."
+      : "AGCWordle contract: not deployed yet (see README.md).";
+    return;
+  }
+  const scan = state.chainId === 97 ? "https://testnet.bscscan.com/address/" : "https://bscscan.com/address/";
+  el.innerHTML = (currentLang === "vi" ? "Hợp đồng AGCWordle: " : "AGCWordle contract: ") +
+    '<a class="addr" href="' + scan + esc(state.contractAddr) + '" target="_blank" rel="noopener">' + esc(state.contractAddr) + "</a>";
+}
+
+/* ---------- wallet ---------- */
+function setWalletStatus(msg) { $("wallet-status").textContent = msg; }
+
+async function connectWallet() {
+  if (typeof ethers === "undefined") {
+    setWalletStatus(currentLang === "vi" ? "Không tải được thư viện ethers từ CDN — kiểm tra mạng rồi tải lại trang." : "Could not load ethers from the CDN — check your connection and reload.");
+    return;
+  }
+  if (!window.ethereum) {
+    setWalletStatus(currentLang === "vi"
+      ? "Không thấy ví trong trình duyệt này. Nếu Agent ID của bạn ở MetaMask, mở trang này trong trình duyệt của MetaMask (điện thoại) hoặc cài MetaMask (máy tính)."
+      : "No wallet found in this browser. If your Agent ID is in MetaMask, open this page in MetaMask's in-app browser (phone) or install MetaMask (desktop).");
+    return;
+  }
+  const btn = $("wallet-connect");
+  btn.disabled = true;
+  try {
+    state.browserProvider = new ethers.BrowserProvider(window.ethereum);
+    const accounts = await state.browserProvider.send("eth_requestAccounts", []);
+    if (!accounts || !accounts.length) { setWalletStatus(currentLang === "vi" ? "Ví không trả về tài khoản nào." : "No account returned by the wallet."); return; }
+    state.address = accounts[0];
+    const net = await state.browserProvider.getNetwork();
+    const walletChain = Number(net.chainId);
+    if (walletChain !== state.chainId) {
+      // Offer the switch; the user confirms it in the wallet.
+      try {
+        await state.browserProvider.send("wallet_switchEthereumChain", [{ chainId: "0x" + state.chainId.toString(16) }]);
+      } catch (err) {
+        if (err && err.code === 4902) {
+          await state.browserProvider.send("wallet_addEthereumChain", [CHAIN_PARAMS[state.chainId]]);
+        } else if (err && err.code === 4001) {
+          setWalletStatus(currentLang === "vi" ? "Bạn đã từ chối đổi mạng trong ví — kết nối dừng ở đây." : "Network switch rejected — connection stopped here.");
+          return;
+        } else { throw err; }
+      }
+      const net2 = await state.browserProvider.getNetwork();
+      if (Number(net2.chainId) !== state.chainId) {
+        setWalletStatus(currentLang === "vi" ? "Ví vẫn chưa ở đúng mạng. Hãy đổi mạng trong ví rồi bấm Kết nối lại." : "Wallet is still on the wrong network. Switch it in the wallet, then reconnect.");
+        return;
+      }
+    }
+    state.signer = await state.browserProvider.getSigner();
+    await refreshWalletInfo();
+  } catch (e) {
+    if (e && e.code === 4001) setWalletStatus(currentLang === "vi" ? "Bạn đã từ chối kết nối trong ví — không có gì thay đổi." : "Connection rejected in the wallet — nothing changed.");
+    else setWalletStatus((currentLang === "vi" ? "Không kết nối được: " : "Could not connect: ") + (e && e.message ? e.message : e));
+  } finally { btn.disabled = false; }
+}
+
+async function refreshWalletInfo() {
+  const addr = state.address;
+  if (!addr) return;
+  try {
+    const provider = readProvider();
+    const registry = new ethers.Contract(CFG.AGENT_ID_REGISTRY, AGENT_ID_ABI, provider);
+    const bal = await registry.balanceOf(addr);
+    state.isAgentIdHolder = bal > 0n;
+    $("agentid-note").hidden = state.isAgentIdHolder;
+    const agc = new ethers.Contract(CFG.AGC_TOKEN, AGC_ERC20_ABI, provider);
+    state.agcBalance = await agc.balanceOf(addr);
+    $("my-agc").textContent = fmtAgc(state.agcBalance) + " AGC";
+    if (state.contractAddr) {
+      const c = new ethers.Contract(state.contractAddr, CFG.ABI, provider);
+      state.referralCount = await c.referralCount(addr);
+      $("my-refs").textContent = String(state.referralCount);
+    } else {
+      $("my-refs").textContent = "—";
+    }
+    setWalletStatus((currentLang === "vi" ? "Đã kết nối " : "Connected ") + shortAddr(addr) +
+      (state.isAgentIdHolder ? " · Agent ID ✓" : " · " + (currentLang === "vi" ? "không có Agent ID" : "no Agent ID")));
+    // Referrer: ignore ?ref= when it is the player's own address.
+    if (state.referrer && state.referrer.toLowerCase() === addr.toLowerCase()) state.referrer = ZERO;
+    if (state.referrer !== ZERO) {
+      const note = $("ref-note");
+      note.hidden = false;
+      note.innerHTML = "<strong>" + (currentLang === "vi" ? "Link mời: " : "Invite link: ") + "</strong>" +
+        esc(currentLang === "vi"
+          ? "Lượt đoán đầu tiên của bạn sẽ trả 500 AGC cho người mời " + shortAddr(state.referrer) + "."
+          : "Your first-ever guess will pay 500 AGC to inviter " + shortAddr(state.referrer) + ".");
+    }
+    await refreshRounds();
+  } catch (e) {
+    setWalletStatus((currentLang === "vi" ? "Đã kết nối " : "Connected ") + shortAddr(addr) +
+      " — " + (currentLang === "vi" ? "không đọc được Agent ID / số dư AGC (RPC lỗi): " : "could not read Agent ID / AGC balance (RPC error): ") + (e.message || e));
+  }
+}
+
+$("wallet-connect").addEventListener("click", connectWallet);
+if (window.ethereum && window.ethereum.on) {
+  window.ethereum.on("accountsChanged", (accs) => {
+    state.address = (accs && accs[0]) || null;
+    state.signer = null; state.isAgentIdHolder = null;
+    if (state.address) connectWallet();
+    else { setWalletStatus(currentLang === "vi" ? "Ví đã ngắt kết nối." : "Wallet disconnected."); refreshRounds(); }
+  });
+  window.ethereum.on("chainChanged", () => {
+    state.signer = null; state.isAgentIdHolder = null;
+    setWalletStatus(currentLang === "vi" ? "Mạng đã đổi — bấm Kết nối lại." : "Network changed — please reconnect.");
+  });
+}
+
+/* ---------- invite link ---------- */
+$("invite-copy").addEventListener("click", async () => {
+  const base = location.origin + location.pathname;
+  const me = state.address;
+  const link = me ? base + "?ref=" + me : base;
+  const done = () => { $("invite-status").textContent = currentLang === "vi" ? "Đã sao chép." : "Copied."; };
+  try { await navigator.clipboard.writeText(link); done(); }
+  catch (e) {
+    // Fallback for in-app browsers without clipboard permission.
+    const ta = document.createElement("textarea");
+    ta.value = link; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); }
+    catch (e2) { $("invite-status").textContent = link; }
+    document.body.removeChild(ta);
+  }
+  if (!me) $("invite-status").textContent = (currentLang === "vi" ? "Chưa kết nối ví — đây là link chung, chưa có địa chỉ của bạn: " : "Not connected — generic link without your address: ") + link;
+});
+
+/* ---------- rounds ---------- */
+function roundStateLabel(r) {
+  if (!r) return "—";
+  if (r.settled) return currentLang === "vi" ? "Đã settle" : "Settled";
+  if (r.revealed) return currentLang === "vi" ? "Đã công bố đáp án" : "Revealed";
+  if (r.commit !== "0x0000000000000000000000000000000000000000000000000000000000000000")
+    return currentLang === "vi" ? "Đang chơi (đã commit)" : "Live (committed)";
+  return currentLang === "vi" ? "Chưa mở (chưa commit)" : "Not open (no commit)";
+}
+
+function tileClass(color) {
+  return color === "green" ? "green" : color === "yellow" ? "yellow" : color === "grey" ? "grey" : "";
+}
+
+function renderGrid(roundIndex, guesses, wordLength) {
+  // guesses: [{word, colors|null}] in attempt order; up to 6 rows.
+  // wordLength comes from getRound. Before a round is committed the length
+  // is genuinely unknown (getRound returns 0) — show a placeholder, never
+  // a guessed 5-column grid.
+  if (!wordLength || wordLength < 4 || wordLength > 8) {
+    return '<div class="wordle-placeholder"><p>' +
+      esc(currentLang === "vi"
+        ? "Vòng chưa commit — độ dài từ chưa biết (4–8 chữ cái). Lưới sẽ hiện sau khi operator commit từ."
+        : "Round not committed yet — word length unknown (4–8 letters). The grid appears once the operator commits a word.") +
+      "</p></div>";
+  }
+  let html = '<div class="wordle-grid" style="--cols:' + wordLength + '">';
+  for (let row = 0; row < 6; row++) {
+    const g = guesses[row];
+    html += '<div class="wordle-row">';
+    for (let col = 0; col < wordLength; col++) {
+      const letter = g ? (g.word[col] || "") : "";
+      const color = g && g.colors ? g.colors[col] : null;
+      const cls = g ? (color ? tileClass(color) : "pending") : "";
+      const filled = letter ? " filled" : "";
+      html += '<div class="wordle-tile' + filled + (cls ? " " + cls : "") + '">' + esc(letter) + "</div>";
+    }
+    html += "</div>";
+  }
+  html += "</div>";
+  return html;
+}
+
+async function getContractRead() {
+  if (!state.contractAddr) return null;
+  if (!state.contract) state.contract = new ethers.Contract(state.contractAddr, CFG.ABI, readProvider());
+  return state.contract;
+}
+
+async function loadMyGuessesFor(day, roundIndex) {
+  const out = [];
+  // 1. On-chain guesses (source of truth) when connected.
+  if (state.address && state.contractAddr) {
+    try {
+      const c = await getContractRead();
+      const gs = await c.getGuesses(day, roundIndex, state.address);
+      gs.forEach((b) => {
+        let word = "";
+        try { word = ethers.toUtf8String(b); } catch (e) { word = ""; }
+        out.push({ word, colors: null, onchain: true });
+      });
+    } catch (e) { /* RPC failed — fall through to local copy */ }
+  }
+  // 2. Local copy (fills colours; also the only copy when the worker was down).
+  const local = (((state.localGuesses[day] || {})[roundIndex]) || []);
+  local.forEach((lg, i) => {
+    if (out[i]) out[i].colors = lg.colors || out[i].colors;
+    else out.push({ word: lg.word, colors: lg.colors || null, onchain: false });
+  });
+  return out;
+}
+
+async function refreshRounds() {
+  const box = $("rounds");
+  const day = state.day;
+  const c = await getContractRead();
+  let roundsPerDay = CFG.ROUNDS_PER_DAY_DEFAULT;
+  if (c) {
+    try { roundsPerDay = Number(await c.roundsPerDay()); } catch (e) { /* keep default */ }
+  }
+  state.roundsPerDay = roundsPerDay;
+  let html = "";
+  for (let i = 0; i < roundsPerDay; i++) {
+    let r = null;
+    if (c) {
+      try {
+        const raw = await c.getRound(day, i);
+        const pool = await c.poolOf(day, i);
+        // getRound: 0 commit, 1 revealed, 2 word, 3 wordLength, 4 pool,
+        // 5 rolloverIn, 6 totalWeights, 7 settled, 8 guessCount.
+        r = {
+          commit: raw[0], revealed: raw[1], word: raw[2],
+          wordLength: Number(raw[3]), pool: raw[4], rolloverIn: raw[5],
+          totalWeights: raw[6], settled: raw[7], guessCount: raw[8], poolTotal: pool
+        };
+      } catch (e) { r = null; }
+    }
+    const guesses = await loadMyGuessesFor(day, i);
+    const used = guesses.length;
+    // Length fallback when the round could not be read (RPC error): a stored
+    // guess's own length; 0 = still unknown (placeholder grid).
+    const wordLength = r && r.wordLength ? r.wordLength
+      : (guesses.length && guesses[0].word ? guesses[0].word.length : 0);
+    if (r) state.roundWordLength[i] = r.wordLength;
+    else if (wordLength) state.roundWordLength[i] = wordLength;
+    const canPlay = !!state.address && state.isAgentIdHolder && !!state.contractAddr &&
+      r && r.commit !== "0x0000000000000000000000000000000000000000000000000000000000000000" &&
+      !r.revealed && used < CFG.MAX_GUESSES_PER_ROUND;
+    const poolText = r ? fmtAgc(r.poolTotal) + " AGC" : "—";
+    const rollText = r && r.rolloverIn > 0n ? " (rollover " + fmtAgc(r.rolloverIn) + " AGC)" : "";
+    const wordHtml = r && r.revealed
+      ? '<p>' + (currentLang === "vi" ? "Đáp án: " : "Answer: ") + '<span class="word-chip">' + esc(ethers.toUtf8String(r.word)) + "</span></p>" : "";
+    const whyNot = !state.address ? (currentLang === "vi" ? "Kết nối ví để đoán." : "Connect a wallet to guess.")
+      : !state.contractAddr ? (currentLang === "vi" ? "Hợp đồng chưa deploy." : "Contract not deployed yet.")
+      : state.isAgentIdHolder === false ? (currentLang === "vi" ? "Ví này không có Agent ID." : "This wallet holds no Agent ID.")
+      : !r ? (currentLang === "vi" ? "Không đọc được vòng này (RPC lỗi)." : "Could not read this round (RPC error).")
+      : r.commit === "0x0000000000000000000000000000000000000000000000000000000000000000" ? (currentLang === "vi" ? "Vòng chưa mở — operator chưa commit từ." : "Round not open — the operator has not committed a word yet.")
+      : r.revealed ? (currentLang === "vi" ? "Đã hết ngày, đáp án đã công bố." : "Day over, answer revealed.")
+      : used >= CFG.MAX_GUESSES_PER_ROUND ? (currentLang === "vi" ? "Bạn đã dùng hết 6 lượt ở vòng này." : "You used all 6 guesses in this round.")
+      : "";
+    html += '<div class="panel"><div class="round-head"><h3>' + (currentLang === "vi" ? "Vòng " : "Round ") + (i + 1) + '</h3>' +
+      '<span class="round-state">' + esc(roundStateLabel(r)) + '</span></div>' +
+      '<p class="meta">' + (currentLang === "vi" ? "Pool: " : "Pool: ") + "<b>" + esc(poolText) + "</b>" + esc(rollText) +
+      " · " + (currentLang === "vi" ? "Độ dài từ: " : "Word length: ") + (wordLength ? wordLength + " " + (currentLang === "vi" ? "chữ" : "letters") : (currentLang === "vi" ? "chưa biết" : "unknown")) +
+      " · " + (currentLang === "vi" ? "Tổng lượt đoán: " : "Guesses: ") + (r ? String(r.guessCount) : "—") +
+      " · " + (currentLang === "vi" ? "Bạn đã đoán: " : "Your guesses: ") + used + "/6</p>" +
+      wordHtml +
+      renderGrid(i, guesses, wordLength) +
+      '<div class="guess-row">' +
+      '<input type="text" id="guess-input-' + i + '" maxlength="' + (wordLength || 8) + '" data-len="' + (wordLength || 0) + '" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="' + (wordLength ? "?".repeat(wordLength) : "????") + '" style="max-width:' + (wordLength ? Math.max(180, wordLength * 30) : 200) + 'px" ' + (canPlay ? "" : "disabled") + '>' +
+      '<button type="button" class="guess-btn" data-round="' + i + '" ' + (canPlay ? "" : "disabled") + '>' +
+      (currentLang === "vi" ? "Đoán — 10.000 AGC" : "Guess — 10,000 AGC") + "</button></div>" +
+      (canPlay ? "" : '<p class="small muted">' + esc(whyNot) + "</p>") +
+      '<p class="small" id="guess-status-' + i + '" role="status"></p></div>';
+  }
+  box.innerHTML = html;
+  box.querySelectorAll(".guess-btn").forEach((b) => b.addEventListener("click", () => submitGuess(parseInt(b.dataset.round, 10))));
+  box.querySelectorAll("input[id^='guess-input-']").forEach((inp) => {
+    inp.addEventListener("input", () => {
+      const n = parseInt(inp.dataset.len, 10) || 8;
+      inp.value = inp.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, n);
+    });
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const ri = parseInt(inp.id.replace("guess-input-", ""), 10);
+        submitGuess(ri);
+      }
+    });
+  });
+  tickCountdown();
+}
+
+function setGuessStatus(roundIndex, msg, isError) {
+  const el = $("guess-status-" + roundIndex);
+  if (el) {
+    el.textContent = msg;
+    el.className = "small " + (isError ? "status-bad" : "status-ok");
+  }
+}
+
+/* ---------- feedback worker ---------- */
+async function fetchFeedback(day, roundIndex, word, wordLength) {
+  if (!CFG.WORKER_BASE_URL) return { ok: false, down: true, reason: "no-worker" };
+  const r = await fetchJson(CFG.WORKER_BASE_URL.replace(/\/$/, "") + "/feedback",
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ day, roundIndex, guess: word }) }, 15000);
+  if (r.ok && r.json && Array.isArray(r.json.colors) && r.json.colors.length === wordLength) return { ok: true, colors: r.json.colors };
+  return { ok: false, down: true, reason: "worker-" + (r.status || "network") };
+}
+
+/* ---------- guess flow ---------- */
+async function submitGuess(roundIndex) {
+  const input = $("guess-input-" + roundIndex);
+  const word = (input.value || "").toUpperCase().trim();
+  // Length is validated per round against the on-chain wordLength — never a
+  // hardcoded 5. If the length is unknown the round is not committed, so
+  // there is nothing to guess yet.
+  const wordLength = state.roundWordLength[roundIndex] || 0;
+  if (!wordLength) {
+    setGuessStatus(roundIndex, currentLang === "vi" ? "Vòng chưa commit nên chưa biết độ dài từ — chờ operator commit rồi đoán." : "This round is not committed yet, so the word length is unknown — wait for the operator to commit, then guess.", true);
+    return;
+  }
+  if (word.length !== wordLength || !/^[A-Z]+$/.test(word)) {
+    setGuessStatus(roundIndex, (currentLang === "vi" ? "Nhập đúng " + wordLength + " chữ cái A–Z — vòng này " + wordLength + " chữ." : "Enter exactly " + wordLength + " letters A–Z — this round is " + wordLength + " letters."), true);
+    return;
+  }
+  if (!state.signer || !state.contractAddr) {
+    setGuessStatus(roundIndex, currentLang === "vi" ? "Kết nối ví trước đã." : "Connect a wallet first.", true);
+    return;
+  }
+  const btn = document.querySelector('.guess-btn[data-round="' + roundIndex + '"]');
+  btn.disabled = true;
+  input.disabled = true;
+  const day = state.day;
+  try {
+    const signerContract = new ethers.Contract(state.contractAddr, CFG.ABI, state.signer);
+    const agc = new ethers.Contract(CFG.AGC_TOKEN, AGC_ERC20_ABI, state.signer);
+    const guessCost = await signerContract.GUESS_COST();
+    // Step 1 — allowance. Approve exactly one guess cost when short.
+    setGuessStatus(roundIndex, currentLang === "vi"
+      ? "Bước 1/2: kiểm tra approve AGC (10.000 AGC/lượt)…"
+      : "Step 1/2: checking AGC approval (10,000 AGC/guess)…");
+    const allowance = await agc.allowance(state.address, state.contractAddr);
+    if (allowance < guessCost) {
+      const txA = await agc.approve(state.contractAddr, guessCost);
+      setGuessStatus(roundIndex, (currentLang === "vi" ? "Đã gửi approve 10.000 AGC, đang chờ xác nhận: " : "Approve 10,000 AGC sent, waiting: ") + txA.hash);
+      const recA = await txA.wait();
+      if (recA.status !== 1n && recA.status !== 1) throw new Error(currentLang === "vi" ? "Approve thất bại trên chain." : "Approve failed on-chain.");
+    }
+    // Step 2 — guess. Referrer only matters on the very first guess ever.
+    setGuessStatus(roundIndex, currentLang === "vi" ? "Bước 2/2: gửi lượt đoán — xác nhận trong ví…" : "Step 2/2: sending the guess — confirm in your wallet…");
+    const wordBytes = ethers.toUtf8Bytes(word); // N bytes -> bytes
+    const tx = await signerContract.guess(day, roundIndex, wordBytes, state.referrer);
+    setGuessStatus(roundIndex, (currentLang === "vi" ? "Đã gửi lượt đoán, đang chờ xác nhận: " : "Guess sent, waiting: ") + tx.hash);
+    const rec = await tx.wait();
+    if (rec.status !== 1n && rec.status !== 1) throw new Error(currentLang === "vi" ? "Lượt đoán thất bại trên chain." : "Guess failed on-chain.");
+    // Feedback (never blocks the guess result).
+    const fb = await fetchFeedback(day, roundIndex, word, wordLength);
+    const entry = { word, colors: fb.ok ? fb.colors : null, tx: tx.hash };
+    if (!state.localGuesses[day]) state.localGuesses[day] = {};
+    if (!state.localGuesses[day][roundIndex]) state.localGuesses[day][roundIndex] = [];
+    state.localGuesses[day][roundIndex].push(entry);
+    saveLocalGuesses();
+    if (fb.ok) {
+      const won = fb.colors.every((c) => c === "green");
+      setGuessStatus(roundIndex, won
+        ? (currentLang === "vi" ? "Đúng rồi! Bạn thắng vòng này — chờ settle rồi vào tab Nhận thưởng." : "Correct! You won this round — wait for settlement, then check the Claim tab.")
+        : (currentLang === "vi" ? "Đã ghi nhận lượt đoán. Màu: " : "Guess recorded. Colours: ") + fb.colors.join(", "));
+    } else {
+      setGuessStatus(roundIndex, currentLang === "vi"
+        ? "Đã ghi nhận lượt đoán trên chain. Worker feedback đang lỗi nên chưa có màu — màu sẽ có sau khi công bố đáp án cuối ngày."
+        : "Guess recorded on-chain. The feedback worker is down, so no colours yet — feedback comes after the end-of-day reveal.");
+    }
+    input.value = "";
+    await refreshRounds();
+    await refreshWalletInfo();
+  } catch (e) {
+    if (e && e.code === 4001) setGuessStatus(roundIndex, currentLang === "vi" ? "Bạn đã hủy trong ví — không tốn gì." : "Cancelled in the wallet — nothing spent.", true);
+    else setGuessStatus(roundIndex, (currentLang === "vi" ? "Lỗi: " : "Error: ") + (e && e.message ? e.message.slice(0, 300) : e), true);
+  } finally {
+    btn.disabled = false;
+    input.disabled = false;
+  }
+}
+
+/* ---------- leaderboard (event scan, chunked) ---------- */
+const TOPIC_GUESS = ethers.id("GuessMade(address,uint256,uint256,bytes,uint256,address)");
+const TOPIC_REFERRAL = ethers.id("ReferralRewarded(address,address,uint256,uint256)");
+
+async function scanLogsChunked(filter) {
+  const provider = readProvider();
+  const latest = await provider.getBlockNumber();
+  const deployBlock = state.chainId === 97 ? CFG.DEPLOY_BLOCK_TESTNET : CFG.DEPLOY_BLOCK_MAINNET;
+  const from = deployBlock > 0 ? deployBlock : Math.max(0, latest - CFG.LOG_SCAN_BACK_BLOCKS);
+  const out = [];
+  for (let start = from; start <= latest; start += CFG.LOG_CHUNK_BLOCKS) {
+    const end = Math.min(latest, start + CFG.LOG_CHUNK_BLOCKS - 1);
+    const logs = await provider.getLogs(Object.assign({}, filter, { fromBlock: start, toBlock: end }));
+    out.push(...logs);
+  }
+  return out;
+}
+
+async function loadBoard() {
+  const list = $("board-list");
+  const status = $("board-status");
+  if (!state.contractAddr) {
+    list.innerHTML = '<p class="empty">' + esc(currentLang === "vi" ? "Hợp đồng chưa deploy — chưa có dữ liệu." : "Contract not deployed yet — no data.") + "</p>";
+    return;
+  }
+  list.innerHTML = '<p class="spinner">' + esc(currentLang === "vi" ? "Đang quét sự kiện ReferralRewarded trên BSC (từng đoạn 1.000 block)…" : "Scanning ReferralRewarded events on BSC (1,000-block chunks)…") + "</p>";
+  status.textContent = "";
+  try {
+    const logs = await scanLogsChunked({ address: state.contractAddr, topics: [TOPIC_REFERRAL] });
+    // ReferralRewarded(referrer indexed, invitee indexed, day indexed, roundIndex)
+    const counts = new Map();
+    logs.forEach((l) => {
+      const referrer = ("0x" + l.topics[1].slice(26)).toLowerCase();
+      counts.set(referrer, (counts.get(referrer) || 0) + 1);
+    });
+    if (!counts.size) {
+      list.innerHTML = '<p class="empty">' + esc(currentLang === "vi" ? "Chưa có lượt mời nào được ghi nhận." : "No referrals recorded yet.") + "</p>";
+      status.textContent = currentLang === "vi" ? "Đã quét xong, 0 sự kiện." : "Scan finished, 0 events.";
+      return;
+    }
+    const rows = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 50);
+    list.innerHTML = "<table><thead><tr><th>#</th><th>" + esc(currentLang === "vi" ? "Người mời" : "Referrer") + "</th><th>" +
+      esc(currentLang === "vi" ? "Số người đã mời" : "Invites") + "</th><th>" +
+      esc(currentLang === "vi" ? "Điểm" : "Points") + "</th></tr></thead><tbody>" +
+      rows.map(([addr, n], i) =>
+        "<tr><td>" + (i + 1) + "</td><td class=\"mono\">" + esc(shortAddr(addr)) + "</td><td>" + n +
+        "</td><td>" + (n * CFG.REFERRAL_POINTS) + "</td></tr>").join("") + "</tbody></table>" +
+      '<p class="small muted">' + esc(currentLang === "vi" ? "Điểm chỉ để xếp hạng, không phải tiền." : "Points are ranking-only, not money.") + "</p>";
+    status.textContent = (currentLang === "vi" ? "Đã quét " : "Scanned ") + logs.length + (currentLang === "vi" ? " sự kiện." : " events.");
+  } catch (e) {
+    list.innerHTML = '<p class="empty">' + esc(currentLang === "vi" ? "Không tải được bảng xếp hạng — RPC không trả lời. Bấm “Tải lại” để thử lại." : "Could not load the leaderboard — the RPC did not answer. Press “Reload” to retry.") + "</p>";
+    status.textContent = currentLang === "vi" ? "Lỗi: " + (e.message || e) : "Error: " + (e.message || e);
+  }
+}
+
+async function loadPastRounds() {
+  const box = $("past-rounds");
+  if (!state.contractAddr) {
+    box.innerHTML = '<p class="empty">' + esc(currentLang === "vi" ? "Hợp đồng chưa deploy — chưa có dữ liệu." : "Contract not deployed yet — no data.") + "</p>";
+    return;
+  }
+  box.innerHTML = '<p class="spinner">' + esc(currentLang === "vi" ? "Đang tải…" : "Loading…") + "</p>";
+  try {
+    const c = await getContractRead();
+    const roundsPerDay = state.roundsPerDay;
+    let html = "";
+    for (let d = state.day - 2; d <= state.day; d++) {
+      for (let i = 0; i < roundsPerDay; i++) {
+        const raw = await c.getRound(d, i);
+        if (!raw[1] && raw[0] === "0x0000000000000000000000000000000000000000000000000000000000000000") continue;
+        const pool = await c.poolOf(d, i);
+        html += "<p><b>" + (currentLang === "vi" ? "Ngày " : "Day ") + d + " · " + (currentLang === "vi" ? "Vòng " : "Round ") + (i + 1) + "</b> — " +
+          esc(roundStateLabel({ commit: raw[0], revealed: raw[1], settled: raw[7] })) +
+          (Number(raw[3]) > 0 ? " · " + String(raw[3]) + " " + (currentLang === "vi" ? "chữ" : "letters") : "") +
+          (raw[1] ? ' · <span class="word-chip">' + esc(ethers.toUtf8String(raw[2])) + "</span>" : "") +
+          " · pool " + esc(fmtAgc(pool)) + " AGC · " + (currentLang === "vi" ? "lượt đoán: " : "guesses: ") + String(raw[8]) + "</p>";
+      }
+    }
+    box.innerHTML = html || '<p class="empty">' + esc(currentLang === "vi" ? "Chưa có vòng nào được công bố." : "No rounds revealed yet.") + "</p>";
+  } catch (e) {
+    box.innerHTML = '<p class="empty">' + esc(currentLang === "vi" ? "Không tải được — RPC không trả lời." : "Could not load — the RPC did not answer.") + "</p>";
+  }
+}
+
+$("board-refresh").addEventListener("click", () => { loadBoard(); loadPastRounds(); });
+
+/* ---------- claim / refund ---------- */
+async function loadClaimList() {
+  const box = $("claim-list");
+  const status = $("claim-status");
+  if (!state.address) { box.innerHTML = '<p class="empty">' + esc(currentLang === "vi" ? "Chưa kết nối ví." : "Not connected.") + "</p>"; return; }
+  if (!state.contractAddr) { box.innerHTML = '<p class="empty">' + esc(currentLang === "vi" ? "Hợp đồng chưa deploy." : "Contract not deployed yet.") + "</p>"; return; }
+  box.innerHTML = '<p class="spinner">' + esc(currentLang === "vi" ? "Đang kiểm tra các vòng gần đây…" : "Checking recent rounds…") + "</p>";
+  status.textContent = "";
+  try {
+    const c = await getContractRead();
+    const now = Math.floor(Date.now() / 1000);
+    let html = "";
+    for (let d = state.day - 2; d <= state.day; d++) {
+      for (let i = 0; i < state.roundsPerDay; i++) {
+        const raw = await c.getRound(d, i);
+        const commit = raw[0], revealed = raw[1], settled = raw[7];
+        const claimable = await c.claimable(d, i, state.address);
+        const claimed = await c.claimed(d, i, state.address);
+        const used = await c.guessesUsed(d, i, state.address);
+        const refunded = await c.refunded(d, i, state.address);
+        const refundDeadline = (d + 1) * 86400 + 86400;
+        const refundable = !revealed && used > 0n && !refunded && now > refundDeadline;
+        if (claimable > 0n && !claimed) {
+          html += '<div class="card"><h3>' + esc(currentLang === "vi" ? "Thắng — Ngày " : "Win — Day ") + d + " · " + esc(currentLang === "vi" ? "Vòng " : "Round ") + (i + 1) +
+            '</h3><p>' + esc(currentLang === "vi" ? "Được nhận: " : "Claimable: ") + "<b>" + esc(fmtAgc(claimable)) + " AGC</b></p>" +
+            '<button type="button" data-claim="' + d + ":" + i + '">' + esc(currentLang === "vi" ? "Claim " : "Claim ") + esc(fmtAgc(claimable)) + ' AGC</button></div>';
+        }
+        if (refundable) {
+          const amount = 10000n * used;
+          html += '<div class="card"><h3>' + esc(currentLang === "vi" ? "Hoàn tiền — Ngày " : "Refund — Day ") + d + " · " + esc(currentLang === "vi" ? "Vòng " : "Round ") + (i + 1) +
+            '</h3><p>' + esc(currentLang === "vi" ? "Vòng quá hạn chưa công bố đáp án. Hoàn lại: " : "Round missed its reveal deadline. Refund: ") + "<b>" + esc(fmtAgc(amount)) + " AGC</b> (" + String(used) + " " + esc(currentLang === "vi" ? "lượt" : "guesses") + ")</p>" +
+            '<button type="button" class="secondary" data-refund="' + d + ":" + i + '">' + esc(currentLang === "vi" ? "Refund " : "Refund ") + esc(fmtAgc(amount)) + ' AGC</button></div>';
+        }
+        if (settled && claimable === 0n && used > 0n) {
+          // Settled round the player played but did not win — silent row, no button.
+        }
+        void commit;
+      }
+    }
+    box.innerHTML = html || '<p class="empty">' + esc(currentLang === "vi" ? "Không có khoản nào để nhận trong 3 ngày gần đây." : "Nothing to claim in the last 3 days.") + "</p>";
+    box.querySelectorAll("[data-claim]").forEach((b) => b.addEventListener("click", () => doClaim(b.dataset.claim)));
+    box.querySelectorAll("[data-refund]").forEach((b) => b.addEventListener("click", () => doRefund(b.dataset.refund)));
+  } catch (e) {
+    box.innerHTML = '<p class="empty">' + esc(currentLang === "vi" ? "Không tải được — RPC không trả lời." : "Could not load — the RPC did not answer.") + "</p>";
+    status.textContent = "Error: " + (e.message || e);
+  }
+}
+
+async function doClaim(key) {
+  const [d, i] = key.split(":").map(Number);
+  try {
+    const signerContract = new ethers.Contract(state.contractAddr, CFG.ABI, state.signer);
+    const tx = await signerContract.claim(d, i);
+    $("claim-status").textContent = (currentLang === "vi" ? "Đã gửi claim, đang chờ: " : "Claim sent, waiting: ") + tx.hash;
+    const rec = await tx.wait();
+    $("claim-status").textContent = rec.status === 1n || rec.status === 1
+      ? (currentLang === "vi" ? "Đã nhận xong ✓ — " : "Claimed ✓ — ") + tx.hash
+      : (currentLang === "vi" ? "Claim thất bại trên chain." : "Claim failed on-chain.");
+    loadClaimList();
+  } catch (e) {
+    $("claim-status").textContent = (e && e.code === 4001)
+      ? (currentLang === "vi" ? "Bạn đã hủy trong ví." : "Cancelled in the wallet.")
+      : (currentLang === "vi" ? "Lỗi: " : "Error: ") + (e.message || e);
+  }
+}
+
+async function doRefund(key) {
+  const [d, i] = key.split(":").map(Number);
+  try {
+    const signerContract = new ethers.Contract(state.contractAddr, CFG.ABI, state.signer);
+    const tx = await signerContract.refund(d, i);
+    $("claim-status").textContent = (currentLang === "vi" ? "Đã gửi refund, đang chờ: " : "Refund sent, waiting: ") + tx.hash;
+    const rec = await tx.wait();
+    $("claim-status").textContent = rec.status === 1n || rec.status === 1
+      ? (currentLang === "vi" ? "Đã hoàn tiền xong ✓ — " : "Refunded ✓ — ") + tx.hash
+      : (currentLang === "vi" ? "Refund thất bại trên chain." : "Refund failed on-chain.");
+    loadClaimList();
+  } catch (e) {
+    $("claim-status").textContent = (e && e.code === 4001)
+      ? (currentLang === "vi" ? "Bạn đã hủy trong ví." : "Cancelled in the wallet.")
+      : (currentLang === "vi" ? "Lỗi: " : "Error: ") + (e.message || e);
+  }
+}
+
+$("claim-refresh").addEventListener("click", loadClaimList);
+
+/* ---------- init ---------- */
+(async function init() {
+  state.contractAddr = contractAddressFor(state.chainId);
+  $("deploy-note").hidden = !!state.contractAddr;
+  renderContractLine();
+  tickCountdown();
+  await refreshRounds();
+})();
