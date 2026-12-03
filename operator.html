@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AGC Wordle — Trang operator</title>
+<meta name="description" content="Trang operator AGC Wordle: commit từ, reveal, settle — chỉ owner của hợp đồng.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="app-header">
+  <div class="lang-switch"><button id="lang-toggle" type="button">English</button></div>
+  <h1>AGC WORDLE <span class="dot">— OPERATOR</span></h1>
+  <p data-i18n="tagline">Chỉ owner của hợp đồng mới commit / reveal / settle được. Mọi giao dịch đều cần xác nhận trong ví.</p>
+  <div class="pill-row">
+    <span class="pill accent">OWNER ONLY</span>
+    <span class="pill">COMMIT → REVEAL → SETTLE</span>
+  </div>
+</header>
+
+<main>
+  <div class="panel">
+    <h2 data-i18n="connTitle">Kết nối</h2>
+    <p>
+      <label for="net-select" data-i18n="netLabel">Mạng</label>
+      <select id="net-select">
+        <option value="56" data-i18n="netMain">BSC Mainnet (56) — tiền thật</option>
+        <option value="97" data-i18n="netTest">BSC Testnet (97) — thử nghiệm</option>
+      </select>
+    </p>
+    <p>
+      <label for="day-input" data-i18n="dayLabel">Ngày UTC (mặc định: hôm nay)</label>
+      <input type="number" id="day-input" min="0" step="1">
+    </p>
+    <p>
+      <button id="wallet-connect" type="button" data-i18n="connectWallet">Kết nối ví</button>
+      <span class="small muted" id="wallet-status" data-i18n="notConnected">Chưa kết nối.</span>
+    </p>
+    <dl class="kv">
+      <dt data-i18n="ownerLabel">Owner hợp đồng</dt><dd id="owner-addr">—</dd>
+      <dt data-i18n="contractLabel">Hợp đồng</dt><dd id="contract-addr">—</dd>
+    </dl>
+    <div class="notice danger" id="not-owner-note" hidden>
+      <strong data-i18n="notOwnerTitle">Ví này không phải owner.</strong>
+      <span data-i18n="notOwnerText">Trang này chỉ xem được trạng thái ngày — các nút commit / reveal / settle đã bị khóa.</span>
+    </div>
+    <div class="notice" id="deploy-note" hidden>
+      <strong data-i18n="notDeployedTitle">Hợp đồng chưa deploy.</strong>
+      <span data-i18n="notDeployedText">Chưa có địa chỉ hợp đồng trong config.js — điền địa chỉ sau khi deploy rồi tải lại trang.</span>
+    </div>
+    <h3 data-i18n="stateTitle">Trạng thái các vòng trong ngày</h3>
+    <p><button id="state-refresh" type="button" class="secondary" data-i18n="refresh">Tải lại</button></p>
+    <div id="day-state"><p class="spinner">Chưa tải.</p></div>
+    <h3 data-i18n="refundTitle">Vòng quá hạn chưa reveal (có thể refund)</h3>
+    <div id="refund-list"><p class="spinner">Chưa tải.</p></div>
+  </div>
+
+  <!-- ============ COMMIT ============ -->
+  <div class="panel">
+    <h2 data-i18n="commitTitle">Buổi sáng — Commit 3 từ (1 giao dịch)</h2>
+    <p class="muted" data-i18n="commitIntro">Chọn 3 từ 4–8 chữ cái (trong wordlist) + 3 salt ngẫu nhiên. Trang tính commit = keccak256(bytes word + bytes32 salt) ngay trong trình duyệt, rồi gửi 1 giao dịch commitRounds cho cả 3 vòng.</p>
+    <div class="notice warn">
+      <strong data-i18n="saltWarnTitle">Giữ salt cẩn thận.</strong>
+      <span data-i18n="saltWarnText">Reveal cuối ngày cần đúng word + đúng salt. Lưu cả 3 cặp word/salt vào worker secrets (WORDS_JSON / SALTS_JSON) ngay sau khi commit — mất salt là vòng đó không reveal được, người chơi sẽ refund.</span>
+    </div>
+    <div id="commit-rows"></div>
+    <p>
+      <button id="commit-compute" type="button" class="secondary" data-i18n="computeCommits">Tính 3 commit</button>
+      <button id="commit-send" type="button" data-i18n="sendCommit" disabled>Gửi commitRounds (1 giao dịch)</button>
+    </p>
+    <div id="commit-preview"></div>
+    <p class="small" id="commit-status" role="status"></p>
+  </div>
+
+  <!-- ============ REVEAL ============ -->
+  <div class="panel">
+    <h2 data-i18n="revealTitle">Cuối ngày — Reveal 3 từ (1 giao dịch)</h2>
+    <p class="muted" data-i18n="revealIntro">Chỉ reveal được sau khi hết ngày (giờ UTC). Nhập lại đúng word + salt từng vòng — trang tính lại commit và đối chiếu với commit đã lưu trên chain trước khi gửi.</p>
+    <div id="reveal-rows"></div>
+    <p>
+      <button id="reveal-verify" type="button" class="secondary" data-i18n="verifyCommits">Kiểm tra commit khớp chain</button>
+      <button id="reveal-send" type="button" data-i18n="sendReveal" disabled>Gửi revealRounds (1 giao dịch)</button>
+    </p>
+    <div id="reveal-preview"></div>
+    <p class="small" id="reveal-status" role="status"></p>
+  </div>
+
+  <!-- ============ SETTLE ============ -->
+  <div class="panel">
+    <h2 data-i18n="settleTitle">Settle — chốt người thắng từng vòng</h2>
+    <p class="muted" data-i18n="settleIntro">Chọn ngày + vòng đã reveal. Trang đọc sự kiện GuessMade, liệt kê từng người chơi và lượt đoán của họ, tự gợi ý người thắng (đoán đúng từ, tính lượt đúng sớm nhất) — bạn vẫn phải tick xác nhận rồi mới gửi 1 giao dịch settle cho vòng đó. Vòng không có ai thắng: gửi settle với danh sách rỗng để 90% pool rollover sang ngày sau.</p>
+    <p>
+      <label for="settle-round" data-i18n="settleRoundLabel">Vòng cần settle</label>
+      <select id="settle-round">
+        <option value="0">Vòng 1</option>
+        <option value="1">Vòng 2</option>
+        <option value="2">Vòng 3</option>
+      </select>
+    </p>
+    <p><button id="settle-load" type="button" class="secondary" data-i18n="loadGuesses">Tải lượt đoán của vòng</button></p>
+    <div id="settle-list"><p class="empty">Chưa tải.</p></div>
+    <p>
+      <button id="settle-send" type="button" data-i18n="sendSettle" disabled>Gửi settle (1 giao dịch / vòng)</button>
+    </p>
+    <p class="small" id="settle-status" role="status"></p>
+  </div>
+
+  <p class="muted small"><a href="index.html">← Quay lại trang chơi</a></p>
+</main>
+
+<footer>
+  <p data-i18n-html="footer">AGC Wordle — trang operator. Không giữ key, không tự giao dịch. Commit = keccak256(bytes word + bytes32 salt) tính trong trình duyệt (ethers). Xem <a href="README.md">README.md</a> để biết quy trình vận hành đầy đủ.</p>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<script src="config.js"></script>
+<script src="operator.js"></script>
+</body>
+</html>
