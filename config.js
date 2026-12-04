@@ -26,10 +26,10 @@ const AGC_WORDLE_CONFIG = {
   // SPACE ID Agent ID registry (ERC-721, non-transferable) — verified.
   AGENT_ID_REGISTRY: "0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F",
 
-  // Feedback worker (another workstream) — fill after deploying the worker.
-  // Leave "" and the game still works: guesses are stored locally and the
-  // page says feedback comes after the end-of-day reveal.
-  WORKER_BASE_URL: "",
+  // Feedback worker — deployed 2026-12-04 ~15:33 +07 on the user's Cloudflare
+  // account (script agc-wordle-feedback, subdomain agc-wordle).
+  // /health -> {"ok":true}; /commit round 0 matches the on-chain commit exactly.
+  WORKER_BASE_URL: "https://agc-wordle-feedback.agc-wordle.workers.dev",
 
   // Public BSC RPCs (keyless). First working one wins.
   BSC_RPC_URLS: [
