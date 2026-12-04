@@ -1248,6 +1248,14 @@ $("net-select").addEventListener("change", async (e) => {
       }
     }
   }
+  // The signer was created on the previous chain: drop it, or the deploy
+  // send throws "network changed". The user reconnects on the new chain.
+  state.browserProvider = null;
+  state.signer = null;
+  state.address = null;
+  state.gasPreview = null;
+  setWalletStatus(currentLang === "vi" ? "Đã đổi mạng — bấm Kết nối lại." : "Network changed — please reconnect.");
+  updateDeployButton();
 });
 $("mainnet-confirm").addEventListener("change", updateDeployButton);
 
@@ -1275,6 +1283,10 @@ $("wallet-connect").addEventListener("click", async () => {
         else if (err && err.code === 4001) { setWalletStatus(currentLang === "vi" ? "Bạn đã từ chối đổi mạng trong ví." : "Network switch rejected."); return; }
         else throw err;
       }
+      // Ethers v6 caches the network in the provider created before the
+      // switch; a stale provider throws "network changed" on later sends.
+      // Recreate it so the signer below talks to the new chain.
+      state.browserProvider = new ethers.BrowserProvider(window.ethereum);
     }
     state.signer = await state.browserProvider.getSigner();
     setWalletStatus((currentLang === "vi" ? "Đã kết nối " : "Connected ") +
@@ -1294,7 +1306,7 @@ if (window.ethereum && window.ethereum.on) {
     updateDeployButton();
   });
   window.ethereum.on("chainChanged", () => {
-    state.signer = null; state.gasPreview = null;
+    state.browserProvider = null; state.signer = null; state.address = null; state.gasPreview = null;
     setWalletStatus(currentLang === "vi" ? "Mạng đã đổi — bấm Kết nối lại." : "Network changed — please reconnect.");
     updateDeployButton();
   });
