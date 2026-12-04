@@ -267,6 +267,10 @@ async function connectWallet() {
         else if (err && err.code === 4001) { setWalletStatus(currentLang === "vi" ? "Bạn đã từ chối đổi mạng trong ví." : "Network switch rejected."); return; }
         else throw err;
       }
+      // Ethers v6 caches the network in the provider created before the
+      // switch; a stale provider throws "network changed" on later sends.
+      // Recreate it so the signer below talks to the new chain.
+      state.browserProvider = new ethers.BrowserProvider(window.ethereum);
     }
     state.signer = await state.browserProvider.getSigner();
     await refreshOwnerAndState();
@@ -282,6 +286,13 @@ $("net-select").addEventListener("change", async (e) => {
   state.contractAddr = contractAddressFor(state.chainId);
   $("deploy-note").hidden = !!state.contractAddr;
   renderContractLine();
+  // The wallet connection was made on the previous chain: its provider is
+  // stale and any send would throw "network changed". Drop it so the user
+  // reconnects cleanly on the new chain.
+  state.browserProvider = null;
+  state.signer = null;
+  state.address = null;
+  setWalletStatus(currentLang === "vi" ? "Đã đổi mạng — bấm Kết nối lại." : "Network changed — please reconnect.");
   await refreshOwnerAndState();
 });
 if (window.ethereum && window.ethereum.on) {
@@ -290,7 +301,15 @@ if (window.ethereum && window.ethereum.on) {
     state.signer = null;
     if (state.address) connectWallet(); else { setWalletStatus(currentLang === "vi" ? "Ví đã ngắt kết nối." : "Wallet disconnected."); refreshOwnerAndState(); }
   });
-  window.ethereum.on("chainChanged", () => { setWalletStatus(currentLang === "vi" ? "Mạng đã đổi — bấm Kết nối lại." : "Network changed — please reconnect."); });
+  window.ethereum.on("chainChanged", () => {
+    // Drop the stale connection: the cached provider still points at the
+    // old chain and any send would throw "network changed".
+    state.browserProvider = null;
+    state.signer = null;
+    state.address = null;
+    setWalletStatus(currentLang === "vi" ? "Mạng đã đổi — bấm Kết nối lại." : "Network changed — please reconnect.");
+    refreshOwnerAndState();
+  });
 }
 
 function renderContractLine() {
