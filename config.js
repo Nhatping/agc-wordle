@@ -14,9 +14,11 @@
 "use strict";
 
 const AGC_WORDLE_CONFIG = {
-  // AGCWordle contract — NOT deployed yet. Leave "" until the deploy page
-  // gives you a real address, then paste it here.
-  CONTRACT_ADDRESS_TESTNET: "",
+  // AGCWordle contract — TESTNET deployed 2026-12-04 08:19 +07 by 0x2a95…1F43e
+  // (tx 0x189df2c95cee551de0fc744221958a30347a6b874ba54413d26ecfdf18b7f549,
+  // block 146423150, gas 2,236,426 @ 1 gwei = 0.002236426 tBNB; bytecode
+  // verified exact match vs contracts/build/AGCWordle.json).
+  CONTRACT_ADDRESS_TESTNET: "0x2a7Aeb7f99fE33C2c2Fe08A40cB61DF1F41ee1e1",
   CONTRACT_ADDRESS_MAINNET: "",
 
   // AGC token (BSC) — verified on-chain: "Agentic Coin" / AGC / 18 decimals.
@@ -55,7 +57,7 @@ const AGC_WORDLE_CONFIG = {
   LOG_CHUNK_BLOCKS: 1000,
   // Deploy block per chain — set after deploy to bound the scan.
   // 0 = no bound (scan back LOG_SCAN_BACK_BLOCKS from latest).
-  DEPLOY_BLOCK_TESTNET: 0,
+  DEPLOY_BLOCK_TESTNET: 146423150,
   DEPLOY_BLOCK_MAINNET: 0,
   LOG_SCAN_BACK_BLOCKS: 200000,
 
