@@ -304,6 +304,15 @@ function tr(key) {
   const d = I18N[currentLang] || I18N.vi;
   return d[key] != null ? d[key] : (I18N.en[key] != null ? I18N.en[key] : key);
 }
+// Shorten a raw RPC/ethers error for display: the full message can be a huge
+// one-line JSON dump (request payload included). Keep the first 200 chars —
+// that still holds the code and reason (e.g. -32005 rate limit) without
+// flooding the page with the payload.
+function shortErr(e) {
+  const m = String((e && e.message) || e || "");
+  const first = m.split("\n")[0];
+  return first.length > 200 ? first.slice(0, 200) + "…" : first;
+}
 function applyLang(lang) {
   if (!I18N[lang]) lang = "en";
   currentLang = lang;
@@ -586,7 +595,7 @@ async function refreshWalletInfo() {
     await refreshRounds();
   } catch (e) {
     setWalletStatus((currentLang === "vi" ? "Đã kết nối " : "Connected ") + shortAddr(addr) +
-      " — " + (currentLang === "vi" ? "không đọc được Agent ID / số dư AGC (RPC lỗi): " : "could not read Agent ID / AGC balance (RPC error): ") + (e.message || e));
+      " — " + (currentLang === "vi" ? "không đọc được Agent ID / số dư AGC (RPC lỗi): " : "could not read Agent ID / AGC balance (RPC error): ") + shortErr(e));
   }
 }
 
@@ -953,7 +962,7 @@ async function loadBoard() {
     status.textContent = tr("scannedEvents").replace("{n}", String(logs.length));
   } catch (e) {
     list.innerHTML = '<p class="empty">' + esc(tr("boardLoadError")) + "</p>";
-    status.textContent = tr("errorPrefix") + (e.message || e);
+    status.textContent = tr("errorPrefix") + shortErr(e);
   }
 }
 
@@ -1032,7 +1041,7 @@ async function loadClaimList() {
     box.querySelectorAll("[data-refund]").forEach((b) => b.addEventListener("click", () => doRefund(b.dataset.refund)));
   } catch (e) {
     box.innerHTML = '<p class="empty">' + esc(tr("loadError")) + "</p>";
-    status.textContent = tr("errorPrefix") + (e.message || e);
+    status.textContent = tr("errorPrefix") + shortErr(e);
   }
 }
 
@@ -1050,7 +1059,7 @@ async function doClaim(key) {
   } catch (e) {
     $("claim-status").textContent = (e && e.code === 4001)
       ? tr("cancelledWallet")
-      : tr("errorPrefix") + (e.message || e);
+      : tr("errorPrefix") + shortErr(e);
   }
 }
 
@@ -1068,7 +1077,7 @@ async function doRefund(key) {
   } catch (e) {
     $("claim-status").textContent = (e && e.code === 4001)
       ? tr("cancelledWallet")
-      : tr("errorPrefix") + (e.message || e);
+      : tr("errorPrefix") + shortErr(e);
   }
 }
 
