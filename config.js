@@ -19,7 +19,11 @@ const AGC_WORDLE_CONFIG = {
   // block 146423150, gas 2,236,426 @ 1 gwei = 0.002236426 tBNB; bytecode
   // verified exact match vs contracts/build/AGCWordle.json).
   CONTRACT_ADDRESS_TESTNET: "0x2a7Aeb7f99fE33C2c2Fe08A40cB61DF1F41ee1e1",
-  CONTRACT_ADDRESS_MAINNET: "",
+  // AGCWordle contract — MAINNET deployed 2026-12-05 ~08:21 +07 by 0x2a95…1F43e
+  // (tx 0xd2182dd67d44787e5a9611188158bb18178a33e8ab259113a3506d5b471586d7,
+  // block 137482049, gas 2,236,426; SAME address as testnet — same deployer +
+  // same nonce, like Web3 Radar; runtime code 9,889 bytes exact match).
+  CONTRACT_ADDRESS_MAINNET: "0x2a7Aeb7f99fE33C2c2Fe08A40cB61DF1F41ee1e1",
 
   // AGC token (BSC) — verified on-chain: "Agentic Coin" / AGC / 18 decimals.
   AGC_TOKEN: "0x63dea5aCdbE1F27c968907D08610A5f0A0284bA6",
@@ -58,7 +62,7 @@ const AGC_WORDLE_CONFIG = {
   // Deploy block per chain — set after deploy to bound the scan.
   // 0 = no bound (scan back LOG_SCAN_BACK_BLOCKS from latest).
   DEPLOY_BLOCK_TESTNET: 146423150,
-  DEPLOY_BLOCK_MAINNET: 0,
+  DEPLOY_BLOCK_MAINNET: 137482049,
   LOG_SCAN_BACK_BLOCKS: 200000,
 
   // Full AGCWordle ABI — copied verbatim from
