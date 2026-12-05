@@ -137,7 +137,21 @@ function applyLang(lang) {
   const nextLabel = { vi: "English", en: "中文", zh: "Tiếng Việt" };
   $("lang-toggle").textContent = nextLabel[lang] || "English";
   try { localStorage.setItem("aw-lang", lang); } catch (e) {}
+  if (langReady) {
+    // Re-render the read-only displays (owner/day state, refund list,
+    // length labels, contract line) so the whole page switches language,
+    // not just the static labels. The commit/reveal input rows are NOT
+    // rebuilt here — rebuilding them would wipe the typed words/salts.
+    renderContractLine();
+    refreshLenLabels();
+    refreshOwnerAndState();
+  }
 }
+// Set to true once the page is fully initialised (`state` exists).
+// applyLang re-renders dynamic content only after that point — calling
+// refreshOwnerAndState during init would touch `state` before its `const`
+// declaration runs (temporal dead zone).
+let langReady = false;
 (function initLang() {
   let saved = null;
   try { saved = localStorage.getItem("aw-lang"); } catch (e) {}
@@ -145,6 +159,11 @@ function applyLang(lang) {
   const order = ["vi", "en", "zh"];
   $("lang-toggle").addEventListener("click", () => applyLang(order[(order.indexOf(currentLang) + 1) % order.length]));
 })();
+// Keep open tabs in sync: switching language in one tab updates the others.
+// (The `storage` event only fires in tabs other than the one that changed it.)
+window.addEventListener("storage", (e) => {
+  if (e.key === "aw-lang" && e.newValue && I18N[e.newValue] && e.newValue !== currentLang) applyLang(e.newValue);
+});
 
 /* ---------- state ---------- */
 const CFG = AGC_WORDLE_CONFIG;
@@ -704,6 +723,7 @@ $("settle-send").addEventListener("click", async () => {
   $("deploy-note").hidden = !!state.contractAddr;
   renderContractLine();
   buildRows();
+  langReady = true;
   await loadWordlist();
   await refreshOwnerAndState();
 })();
