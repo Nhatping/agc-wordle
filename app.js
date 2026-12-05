@@ -34,7 +34,7 @@ async function fetchJson(url, opts, timeoutMs) {
   } finally { clearTimeout(t); }
 }
 
-/* ---------- language (VI default, EN toggle) ---------- */
+/* ---------- language (VI default; toggle cycles VI -> EN -> ZH) ---------- */
 const I18N = {
   en: {
     tagline: "Guess the word — 4 to 8 letters. 3 rounds a day. Winners split the AGC pool.",
@@ -114,6 +114,45 @@ const I18N = {
     claimIntro: "Kết nối ví để xem các khoản có thể nhận: tiền thắng ở các vòng đã settle, hoặc hoàn tiền ở các vòng quá hạn chưa công bố đáp án.",
     footer: "AGC Wordle — trang tĩnh, không backend. Dữ liệu đọc từ BSC public RPC + worker feedback. Không giữ key, không tự giao dịch — mọi giao dịch đều cần bạn xác nhận trong ví. Từ bí mật được commit trước, công bố sau khi hết ngày. Xem <a href=\"README.md\">README.md</a> để biết cấu hình và trạng thái deploy.",
   },
+  zh: {
+    tagline: "猜 4–8 个字母的单词。每天 3 轮。获胜者瓜分 AGC 奖池。",
+    tabPlay: "游玩", tabBoard: "排行榜", tabRules: "规则", tabClaim: "领取奖励",
+    playTitle: "游玩 — 今天（UTC）",
+    dayLabel: "UTC 日期：", nextDayLabel: "下一轮开始于：",
+    netLabel: "网络",
+    netMain: "BSC 主网 (56) — 真实资金", netTest: "BSC 测试网 (97) — 测试",
+    connectWallet: "连接钱包",
+    notConnected: "未连接 — 仍可查看奖池和规则。",
+    notDeployedTitle: "合约尚未部署。",
+    notDeployedText: "config.js 中还没有合约地址 — 无法猜测。部署后可查看奖池、规则和排行榜。",
+    noAgentIdTitle: "需要币安 Agent ID（.ai）。",
+    noAgentIdText: "该钱包没有 Agent ID，无法猜测。Agent ID 是 BSC 上 SPACE ID 的 .ai NFT — 请前往 agent-id.space.id 获取，然后回来。",
+    copyInvite: "复制我的邀请链接",
+    myAgc: "我的 AGC 余额", myRefs: "我邀请的人（已猜测）",
+    refresh: "重新加载",
+    boardTitle: "排行榜 — 邀请积分",
+    boardIntro: "每邀请一位完成首次猜测的好友得 100 分（邀请人还可获得 500 AGC）。积分仅用于排名 — 不是钱，不能兑换。",
+    pastTitle: "已公布答案的轮次",
+    rulesTitle: "规则",
+    rule1: "<b>每天 3 轮</b>（UTC 时间，日期 = 自 1970-01-01 以来的天数）。每轮有一个 4–8 个字母的秘密单词 — 网格会显示该轮的长度。",
+    rule2: "<b>仅限币安 Agent ID（.ai）持有者</b>参与猜测。",
+    rule3: "<b>每次猜测 10,000 AGC</b> — 每轮每个钱包最多 6 次。需先授权 AGC 给合约（确认前请在钱包中核对确切金额）。",
+    rule4: "<b>每次猜测后即时反馈：</b>绿色 = 字母和位置都对；黄色 = 字母在单词中但位置不对；灰色 = 单词中没有该字母。",
+    rule5: "<b>奖池分配：</b>获胜者按猜中次数瓜分该轮奖池的 90%（第 1 次猜中得 6 分，第 2 次 5 分……第 6 次 1 分）。5% 被销毁，剩余 5% 用于运营（已扣除邀请奖励）。",
+    rule6: "<b>无人获胜：</b>90% 获胜者份额将滚入次日同一轮。",
+    rule7: "<b>邀请：</b>当你邀请的好友完成首次猜测，你可获得 500 AGC + 100 排行榜积分。每人仅限首次猜测一次。",
+    rule8: "<b>防作弊：</b>秘密单词在开始前已提交哈希（commit），当天结束后才公布。若某轮在当天结束后 24 小时内仍未公布答案，已猜测者可按每次猜测退回 10,000 AGC。",
+    rule9: "<b>领取奖励：</b>轮次结算后，获胜者在“领取奖励”标签页中点击 Claim。每轮仅可领取一次。",
+    rule10: "<b>排行榜积分不是钱</b> — 仅用于排名，不能兑换 AGC 或 BNB。",
+    feeTitle: "需要了解的费用",
+    fee1: "每次猜测：10,000 AGC + BNB gas（首次猜测约 190k gas，之后约 85k gas — 本地实测数据，见 contracts/GAS-REPORT.md）。",
+    fee2: "授权 AGC：一次 BNB gas 交易，仅在授权额度不足时需要。",
+    fee3: "领取 / 退款：每轮一次 BNB gas 交易。",
+    riskNote: "不是财务建议。投入奖池的 AGC 只有获胜或在轮次错过公布截止时间后退款才能拿回。",
+    claimTitle: "领取奖励 / 退款",
+    claimIntro: "连接钱包以查看可领取的奖励：已结算轮次的奖金，或已过公布截止时间的轮次的退款。",
+    footer: "AGC Wordle — 静态网站，无后端。数据来自 BSC 公共 RPC + 反馈 worker。不持有密钥，不自动交易 — 每笔交易都需要在钱包中确认。秘密单词先提交哈希，当天结束后公布。配置和部署状态见 <a href=\"README.md\">README.md</a>。",
+  },
 };
 
 let currentLang = "vi";
@@ -135,14 +174,16 @@ function applyLang(lang) {
     if (dict[k] != null) el.innerHTML = dict[k];
   });
   const toggle = $("lang-toggle");
-  if (toggle) toggle.textContent = lang === "vi" ? "English" : "Tiếng Việt";
+  const nextLabel = { vi: "English", en: "中文", zh: "Tiếng Việt" };
+  if (toggle) toggle.textContent = nextLabel[lang] || "English";
   try { localStorage.setItem("aw-lang", lang); } catch (e) {}
 }
 function initLang() {
   let saved = null;
   try { saved = localStorage.getItem("aw-lang"); } catch (e) {}
   applyLang(saved || "vi");
-  $("lang-toggle").addEventListener("click", () => applyLang(currentLang === "vi" ? "en" : "vi"));
+  const order = ["vi", "en", "zh"];
+  $("lang-toggle").addEventListener("click", () => applyLang(order[(order.indexOf(currentLang) + 1) % order.length]));
 }
 initLang();
 
