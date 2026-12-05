@@ -88,6 +88,10 @@ const I18N = {
     guessBtn: "Guess — 10,000 AGC",
     hintSep: ": ",
     roundsLoading: "Loading today's rounds…",
+    pageTitle: "AGC Wordle — Guess a 4–8 letter word, win AGC",
+    loadingShort: "Loading…", checkingRounds: "Checking recent rounds…",
+    scanningReferrals: "Scanning ReferralRewarded events on BSC (1,000-block chunks)…",
+    boardNotLoaded: "Not loaded yet — click “Reload”.", pastNotLoaded: "Not loaded yet.",
     pillPerGuess: "10,000 AGC / GUESS", pillPerRound: "6 GUESSES / ROUND",
     contractLabel: "AGCWordle contract: ", contractNotDeployed: "AGCWordle contract: not deployed yet (see README.md).",
     footer: "AGC Wordle — static site, no backend. Data from BSC public RPC + the feedback worker. No keys held, no auto-transactions — every transaction needs your confirmation in the wallet. The secret word is committed first and revealed after the day ends. See <a href=\"README.md\">README.md</a> for config and deploy status.",
@@ -144,6 +148,10 @@ const I18N = {
     guessBtn: "Đoán — 10.000 AGC",
     hintSep: ": ",
     roundsLoading: "Đang tải các vòng hôm nay…",
+    pageTitle: "AGC Wordle — Đoán từ 4–8 chữ cái, thắng AGC",
+    loadingShort: "Đang tải…", checkingRounds: "Đang kiểm tra các vòng gần đây…",
+    scanningReferrals: "Đang quét sự kiện ReferralRewarded trên BSC (từng đoạn 1.000 block)…",
+    boardNotLoaded: "Chưa tải — bấm “Tải lại”.", pastNotLoaded: "Chưa tải.",
     pillPerGuess: "10.000 AGC / LƯỢT ĐOÁN", pillPerRound: "6 LƯỢT / VÒNG",
     contractLabel: "Hợp đồng AGCWordle: ", contractNotDeployed: "Hợp đồng AGCWordle: chưa deploy (xem README.md).",
     footer: "AGC Wordle — trang tĩnh, không backend. Dữ liệu đọc từ BSC public RPC + worker feedback. Không giữ key, không tự giao dịch — mọi giao dịch đều cần bạn xác nhận trong ví. Từ bí mật được commit trước, công bố sau khi hết ngày. Xem <a href=\"README.md\">README.md</a> để biết cấu hình và trạng thái deploy.",
@@ -200,6 +208,10 @@ const I18N = {
     guessBtn: "猜测 — 10,000 AGC",
     hintSep: "：",
     roundsLoading: "正在加载今日轮次…",
+    pageTitle: "AGC Wordle — 猜 4–8 个字母的单词，赢取 AGC",
+    loadingShort: "加载中…", checkingRounds: "正在检查最近轮次…",
+    scanningReferrals: "正在扫描 BSC 上的 ReferralRewarded 事件（每段 1,000 个区块）…",
+    boardNotLoaded: "尚未加载 — 点击“重新加载”。", pastNotLoaded: "尚未加载。",
     pillPerGuess: "10,000 AGC / 次猜测", pillPerRound: "每轮 6 次",
     contractLabel: "AGCWordle 合约：", contractNotDeployed: "AGCWordle 合约：尚未部署（见 README.md）。",
     footer: "AGC Wordle — 静态网站，无后端。数据来自 BSC 公共 RPC + 反馈 worker。不持有密钥，不自动交易 — 每笔交易都需要在钱包中确认。秘密单词先提交哈希，当天结束后公布。配置和部署状态见 <a href=\"README.md\">README.md</a>。",
@@ -215,6 +227,7 @@ function applyLang(lang) {
   if (!I18N[lang]) lang = "en";
   currentLang = lang;
   document.documentElement.lang = lang;
+  document.title = tr("pageTitle");
   const dict = I18N[lang];
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     const k = el.getAttribute("data-i18n");
@@ -833,7 +846,7 @@ async function loadBoard() {
     list.innerHTML = '<p class="empty">' + esc(currentLang === "vi" ? "Hợp đồng chưa deploy — chưa có dữ liệu." : "Contract not deployed yet — no data.") + "</p>";
     return;
   }
-  list.innerHTML = '<p class="spinner">' + esc(currentLang === "vi" ? "Đang quét sự kiện ReferralRewarded trên BSC (từng đoạn 1.000 block)…" : "Scanning ReferralRewarded events on BSC (1,000-block chunks)…") + "</p>";
+  list.innerHTML = '<p class="spinner">' + esc(tr("scanningReferrals")) + "</p>";
   status.textContent = "";
   try {
     const logs = await scanLogsChunked({ address: state.contractAddr, topics: [TOPIC_REFERRAL] });
@@ -869,7 +882,7 @@ async function loadPastRounds() {
     box.innerHTML = '<p class="empty">' + esc(currentLang === "vi" ? "Hợp đồng chưa deploy — chưa có dữ liệu." : "Contract not deployed yet — no data.") + "</p>";
     return;
   }
-  box.innerHTML = '<p class="spinner">' + esc(currentLang === "vi" ? "Đang tải…" : "Loading…") + "</p>";
+  box.innerHTML = '<p class="spinner">' + esc(tr("loadingShort")) + "</p>";
   try {
     const c = await getContractRead();
     const roundsPerDay = state.roundsPerDay;
@@ -900,7 +913,7 @@ async function loadClaimList() {
   const status = $("claim-status");
   if (!state.address) { box.innerHTML = '<p class="empty">' + esc(currentLang === "vi" ? "Chưa kết nối ví." : "Not connected.") + "</p>"; return; }
   if (!state.contractAddr) { box.innerHTML = '<p class="empty">' + esc(currentLang === "vi" ? "Hợp đồng chưa deploy." : "Contract not deployed yet.") + "</p>"; return; }
-  box.innerHTML = '<p class="spinner">' + esc(currentLang === "vi" ? "Đang kiểm tra các vòng gần đây…" : "Checking recent rounds…") + "</p>";
+  box.innerHTML = '<p class="spinner">' + esc(tr("checkingRounds")) + "</p>";
   status.textContent = "";
   try {
     const c = await getContractRead();
