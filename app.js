@@ -86,6 +86,8 @@ const I18N = {
     whyNotOpen: "Round not open — the operator has not committed a word yet.",
     whyRevealed: "Day over, answer revealed.", whyUsedUp: "You used all 6 guesses in this round.",
     guessBtn: "Guess — 10,000 AGC",
+    hintSep: ": ",
+    roundsLoading: "Loading today's rounds…",
     pillPerGuess: "10,000 AGC / GUESS", pillPerRound: "6 GUESSES / ROUND",
     contractLabel: "AGCWordle contract: ", contractNotDeployed: "AGCWordle contract: not deployed yet (see README.md).",
     footer: "AGC Wordle — static site, no backend. Data from BSC public RPC + the feedback worker. No keys held, no auto-transactions — every transaction needs your confirmation in the wallet. The secret word is committed first and revealed after the day ends. See <a href=\"README.md\">README.md</a> for config and deploy status.",
@@ -140,6 +142,8 @@ const I18N = {
     whyNotOpen: "Vòng chưa mở — operator chưa commit từ.",
     whyRevealed: "Đã hết ngày, đáp án đã công bố.", whyUsedUp: "Bạn đã dùng hết 6 lượt ở vòng này.",
     guessBtn: "Đoán — 10.000 AGC",
+    hintSep: ": ",
+    roundsLoading: "Đang tải các vòng hôm nay…",
     pillPerGuess: "10.000 AGC / LƯỢT ĐOÁN", pillPerRound: "6 LƯỢT / VÒNG",
     contractLabel: "Hợp đồng AGCWordle: ", contractNotDeployed: "Hợp đồng AGCWordle: chưa deploy (xem README.md).",
     footer: "AGC Wordle — trang tĩnh, không backend. Dữ liệu đọc từ BSC public RPC + worker feedback. Không giữ key, không tự giao dịch — mọi giao dịch đều cần bạn xác nhận trong ví. Từ bí mật được commit trước, công bố sau khi hết ngày. Xem <a href=\"README.md\">README.md</a> để biết cấu hình và trạng thái deploy.",
@@ -194,6 +198,8 @@ const I18N = {
     whyNotOpen: "本轮未开始 — 运营方尚未提交单词。",
     whyRevealed: "当天已结束，答案已公布。", whyUsedUp: "你已用完本轮的 6 次机会。",
     guessBtn: "猜测 — 10,000 AGC",
+    hintSep: "：",
+    roundsLoading: "正在加载今日轮次…",
     pillPerGuess: "10,000 AGC / 次猜测", pillPerRound: "每轮 6 次",
     contractLabel: "AGCWordle 合约：", contractNotDeployed: "AGCWordle 合约：尚未部署（见 README.md）。",
     footer: "AGC Wordle — 静态网站，无后端。数据来自 BSC 公共 RPC + 反馈 worker。不持有密钥，不自动交易 — 每笔交易都需要在钱包中确认。秘密单词先提交哈希，当天结束后公布。配置和部署状态见 <a href=\"README.md\">README.md</a>。",
@@ -225,9 +231,12 @@ function applyLang(lang) {
   if (langReady) {
     // Re-render everything the page builds dynamically (round cards,
     // contract line, wallet status) so the WHOLE page switches language,
-    // not just the static labels. Fire-and-forget: the DOM updates when
-    // the data returns.
+    // not just the static labels. The cards re-render instantly from the
+    // last fetched data, then refreshRounds() re-fetches fresh on-chain
+    // data in the background — so the language never lags ~10s behind
+    // the toggle.
     renderContractLine();
+    rerenderRoundsFromCache();
     refreshRounds();
     if (state.address) refreshWalletInfo();
   }
@@ -283,6 +292,7 @@ const state = {
   referrer: ZERO,
   localGuesses: {},      // {day: {roundIndex: [{word, colors|null, tx}]}}
   roundWordLength: {},  // {roundIndex: N} — N from getRound (0/unknown = not committed yet)
+  lastRounds: [],      // last fetched per-round data, for instant re-render on language switch
   agcBalance: null,
   referralCount: null,
 };
@@ -587,8 +597,72 @@ async function loadMyGuessesFor(day, roundIndex) {
   return out;
 }
 
-async function refreshRounds() {
+// Build one round card's HTML from already-fetched data `d`. Pure render:
+// it reads the CURRENT language, so the same data re-renders in any
+// language with no RPC round-trip.
+function renderRoundCard(i, d) {
+  const { r, guesses, hintTopic, wordLength, used, canPlay, poolText, rollText } = d;
+  const wordHtml = r && r.revealed
+    ? '<p>' + tr("answerLabel") + '<span class="word-chip">' + esc(ethers.toUtf8String(r.word)) + "</span></p>" : "";
+  const hintHtml = hintTopic
+    ? '<p class="meta">' + esc(tr("hintLabel")) + esc(tr("hintSep")) + "<b>" + esc(tr("topic" + hintTopic.charAt(0).toUpperCase() + hintTopic.slice(1))) + "</b></p>"
+    : "";
+  const whyNot = !state.address ? tr("whyConnect")
+    : !state.contractAddr ? tr("whyNoContract")
+    : state.isAgentIdHolder === false ? tr("whyNoAgentId")
+    : !r ? tr("whyRpc")
+    : r.commit === "0x0000000000000000000000000000000000000000000000000000000000000000" ? tr("whyNotOpen")
+    : r.revealed ? tr("whyRevealed")
+    : used >= CFG.MAX_GUESSES_PER_ROUND ? tr("whyUsedUp")
+    : "";
+  return '<div class="panel"><div class="round-head"><h3>' + esc(tr("roundTitle").replace("{n}", String(i + 1))) + '</h3>' +
+    '<span class="round-state">' + esc(roundStateLabel(r)) + '</span></div>' +
+    '<p class="meta">' + tr("metaPool") + "<b>" + esc(poolText) + "</b>" + esc(rollText) +
+    " · " + tr("metaWordLength") + (wordLength ? wordLength + " " + tr("metaLetters") : tr("metaUnknown")) +
+    " · " + tr("metaGuesses") + (r ? String(r.guessCount) : "—") +
+    " · " + tr("metaYourGuesses") + used + "/6</p>" +
+    hintHtml +
+    wordHtml +
+    renderGrid(i, guesses, wordLength) +
+    '<div class="guess-row">' +
+    '<input type="text" id="guess-input-' + i + '" maxlength="' + (wordLength || 8) + '" data-len="' + (wordLength || 0) + '" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="' + (wordLength ? "?".repeat(wordLength) : "????") + '" style="max-width:' + (wordLength ? Math.max(180, wordLength * 30) : 200) + 'px" ' + (canPlay ? "" : "disabled") + '>' +
+    '<button type="button" class="guess-btn" data-round="' + i + '" ' + (canPlay ? "" : "disabled") + '>' +
+    tr("guessBtn") + "</button></div>" +
+    (canPlay ? "" : '<p class="small muted">' + esc(whyNot) + "</p>") +
+    '<p class="small" id="guess-status-' + i + '" role="status"></p></div>';
+}
+
+// Put the cards into the page and wire their buttons/inputs.
+function paintRounds(html) {
   const box = $("rounds");
+  box.innerHTML = html;
+  box.querySelectorAll(".guess-btn").forEach((b) => b.addEventListener("click", () => submitGuess(parseInt(b.dataset.round, 10))));
+  box.querySelectorAll("input[id^='guess-input-']").forEach((inp) => {
+    inp.addEventListener("input", () => {
+      const n = parseInt(inp.dataset.len, 10) || 8;
+      inp.value = inp.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, n);
+    });
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const ri = parseInt(inp.id.replace("guess-input-", ""), 10);
+        submitGuess(ri);
+      }
+    });
+  });
+  tickCountdown();
+}
+
+// Re-render the round cards synchronously from the last fetched data, in the
+// CURRENT language. Returns false when nothing was fetched yet.
+function rerenderRoundsFromCache() {
+  if (!state.lastRounds || !state.lastRounds.length) return false;
+  let html = "";
+  for (let i = 0; i < state.lastRounds.length; i++) html += renderRoundCard(i, state.lastRounds[i]);
+  paintRounds(html);
+  return true;
+}
+
+async function refreshRounds() {
   const day = state.day;
   const c = await getContractRead();
   let roundsPerDay = CFG.ROUNDS_PER_DAY_DEFAULT;
@@ -626,50 +700,11 @@ async function refreshRounds() {
       !r.revealed && used < CFG.MAX_GUESSES_PER_ROUND;
     const poolText = r ? fmtAgc(r.poolTotal) + " AGC" : "—";
     const rollText = r && r.rolloverIn > 0n ? " (rollover " + fmtAgc(r.rolloverIn) + " AGC)" : "";
-    const wordHtml = r && r.revealed
-      ? '<p>' + tr("answerLabel") + '<span class="word-chip">' + esc(ethers.toUtf8String(r.word)) + "</span></p>" : "";
-    const hintHtml = hintTopic
-      ? '<p class="meta">' + esc(tr("hintLabel")) + ": <b>" + esc(tr("topic" + hintTopic.charAt(0).toUpperCase() + hintTopic.slice(1))) + "</b></p>"
-      : "";
-    const whyNot = !state.address ? tr("whyConnect")
-      : !state.contractAddr ? tr("whyNoContract")
-      : state.isAgentIdHolder === false ? tr("whyNoAgentId")
-      : !r ? tr("whyRpc")
-      : r.commit === "0x0000000000000000000000000000000000000000000000000000000000000000" ? tr("whyNotOpen")
-      : r.revealed ? tr("whyRevealed")
-      : used >= CFG.MAX_GUESSES_PER_ROUND ? tr("whyUsedUp")
-      : "";
-    html += '<div class="panel"><div class="round-head"><h3>' + esc(tr("roundTitle").replace("{n}", String(i + 1))) + '</h3>' +
-      '<span class="round-state">' + esc(roundStateLabel(r)) + '</span></div>' +
-      '<p class="meta">' + tr("metaPool") + "<b>" + esc(poolText) + "</b>" + esc(rollText) +
-      " · " + tr("metaWordLength") + (wordLength ? wordLength + " " + tr("metaLetters") : tr("metaUnknown")) +
-      " · " + tr("metaGuesses") + (r ? String(r.guessCount) : "—") +
-      " · " + tr("metaYourGuesses") + used + "/6</p>" +
-      hintHtml +
-      wordHtml +
-      renderGrid(i, guesses, wordLength) +
-      '<div class="guess-row">' +
-      '<input type="text" id="guess-input-' + i + '" maxlength="' + (wordLength || 8) + '" data-len="' + (wordLength || 0) + '" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="' + (wordLength ? "?".repeat(wordLength) : "????") + '" style="max-width:' + (wordLength ? Math.max(180, wordLength * 30) : 200) + 'px" ' + (canPlay ? "" : "disabled") + '>' +
-      '<button type="button" class="guess-btn" data-round="' + i + '" ' + (canPlay ? "" : "disabled") + '>' +
-      tr("guessBtn") + "</button></div>" +
-      (canPlay ? "" : '<p class="small muted">' + esc(whyNot) + "</p>") +
-      '<p class="small" id="guess-status-' + i + '" role="status"></p></div>';
+    const d = { r, guesses, hintTopic, wordLength, used, canPlay, poolText, rollText };
+    state.lastRounds[i] = d;
+    html += renderRoundCard(i, d);
   }
-  box.innerHTML = html;
-  box.querySelectorAll(".guess-btn").forEach((b) => b.addEventListener("click", () => submitGuess(parseInt(b.dataset.round, 10))));
-  box.querySelectorAll("input[id^='guess-input-']").forEach((inp) => {
-    inp.addEventListener("input", () => {
-      const n = parseInt(inp.dataset.len, 10) || 8;
-      inp.value = inp.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, n);
-    });
-    inp.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        const ri = parseInt(inp.id.replace("guess-input-", ""), 10);
-        submitGuess(ri);
-      }
-    });
-  });
-  tickCountdown();
+  paintRounds(html);
 }
 
 function setGuessStatus(roundIndex, msg, isError) {
