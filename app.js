@@ -73,6 +73,9 @@ const I18N = {
     riskNote: "Not financial advice. AGC put into a pool only comes back by winning the round or by refund when a round misses its reveal deadline.",
     claimTitle: "Claim / Refund",
     claimIntro: "Connect a wallet to see what you can claim: winnings from settled rounds, or refunds from rounds past their reveal deadline.",
+    hintLabel: "Hint",
+    topicDefi: "DeFi", topicTrading: "Trading", topicBlockchain: "Blockchain", topicAi: "AI & Agents",
+    topicWallet: "Wallet & Account", topicSecurity: "Security", topicMarket: "Market", topicGeneral: "General Web3",
     footer: "AGC Wordle — static site, no backend. Data from BSC public RPC + the feedback worker. No keys held, no auto-transactions — every transaction needs your confirmation in the wallet. The secret word is committed first and revealed after the day ends. See <a href=\"README.md\">README.md</a> for config and deploy status.",
   },
   vi: {
@@ -112,6 +115,9 @@ const I18N = {
     riskNote: "Không phải lời khuyên tài chính. AGC đã bỏ vào pool thì chỉ lấy lại bằng cách thắng vòng hoặc refund khi vòng không được công bố đáp án đúng hạn.",
     claimTitle: "Nhận thưởng / Hoàn tiền",
     claimIntro: "Kết nối ví để xem các khoản có thể nhận: tiền thắng ở các vòng đã settle, hoặc hoàn tiền ở các vòng quá hạn chưa công bố đáp án.",
+    hintLabel: "Gợi ý",
+    topicDefi: "DeFi", topicTrading: "Giao dịch", topicBlockchain: "Blockchain", topicAi: "AI & Agent",
+    topicWallet: "Ví & Tài khoản", topicSecurity: "Bảo mật", topicMarket: "Thị trường", topicGeneral: "Web3 chung",
     footer: "AGC Wordle — trang tĩnh, không backend. Dữ liệu đọc từ BSC public RPC + worker feedback. Không giữ key, không tự giao dịch — mọi giao dịch đều cần bạn xác nhận trong ví. Từ bí mật được commit trước, công bố sau khi hết ngày. Xem <a href=\"README.md\">README.md</a> để biết cấu hình và trạng thái deploy.",
   },
   zh: {
@@ -151,6 +157,9 @@ const I18N = {
     riskNote: "不是财务建议。投入奖池的 AGC 只有获胜或在轮次错过公布截止时间后退款才能拿回。",
     claimTitle: "领取奖励 / 退款",
     claimIntro: "连接钱包以查看可领取的奖励：已结算轮次的奖金，或已过公布截止时间的轮次的退款。",
+    hintLabel: "提示",
+    topicDefi: "DeFi", topicTrading: "交易", topicBlockchain: "区块链", topicAi: "AI 与智能体",
+    topicWallet: "钱包与账户", topicSecurity: "安全", topicMarket: "市场", topicGeneral: "Web3 通用",
     footer: "AGC Wordle — 静态网站，无后端。数据来自 BSC 公共 RPC + 反馈 worker。不持有密钥，不自动交易 — 每笔交易都需要在钱包中确认。秘密单词先提交哈希，当天结束后公布。配置和部署状态见 <a href=\"README.md\">README.md</a>。",
   },
 };
@@ -555,6 +564,7 @@ async function refreshRounds() {
       } catch (e) { r = null; }
     }
     const guesses = await loadMyGuessesFor(day, i);
+    const hintTopic = await fetchHint(day, i);
     const used = guesses.length;
     // Length fallback when the round could not be read (RPC error): a stored
     // guess's own length; 0 = still unknown (placeholder grid).
@@ -569,6 +579,9 @@ async function refreshRounds() {
     const rollText = r && r.rolloverIn > 0n ? " (rollover " + fmtAgc(r.rolloverIn) + " AGC)" : "";
     const wordHtml = r && r.revealed
       ? '<p>' + (currentLang === "vi" ? "Đáp án: " : "Answer: ") + '<span class="word-chip">' + esc(ethers.toUtf8String(r.word)) + "</span></p>" : "";
+    const hintHtml = hintTopic
+      ? '<p class="meta">' + esc(tr("hintLabel")) + ": <b>" + esc(tr("topic" + hintTopic.charAt(0).toUpperCase() + hintTopic.slice(1))) + "</b></p>"
+      : "";
     const whyNot = !state.address ? (currentLang === "vi" ? "Kết nối ví để đoán." : "Connect a wallet to guess.")
       : !state.contractAddr ? (currentLang === "vi" ? "Hợp đồng chưa deploy." : "Contract not deployed yet.")
       : state.isAgentIdHolder === false ? (currentLang === "vi" ? "Ví này không có Agent ID." : "This wallet holds no Agent ID.")
@@ -583,6 +596,7 @@ async function refreshRounds() {
       " · " + (currentLang === "vi" ? "Độ dài từ: " : "Word length: ") + (wordLength ? wordLength + " " + (currentLang === "vi" ? "chữ" : "letters") : (currentLang === "vi" ? "chưa biết" : "unknown")) +
       " · " + (currentLang === "vi" ? "Tổng lượt đoán: " : "Guesses: ") + (r ? String(r.guessCount) : "—") +
       " · " + (currentLang === "vi" ? "Bạn đã đoán: " : "Your guesses: ") + used + "/6</p>" +
+      hintHtml +
       wordHtml +
       renderGrid(i, guesses, wordLength) +
       '<div class="guess-row">' +
@@ -618,6 +632,15 @@ function setGuessStatus(roundIndex, msg, isError) {
 }
 
 /* ---------- feedback worker ---------- */
+// WODL-style topic hint: GET /hint?day=&roundIndex= -> { topic }.
+// Returns only the topic key (never the word); null when the round has no
+// hint yet (not committed) or the worker is unreachable.
+async function fetchHint(day, roundIndex) {
+  if (!CFG.WORKER_BASE_URL) return null;
+  const r = await fetchJson(CFG.WORKER_BASE_URL.replace(/\/$/, "") + "/hint?day=" + day + "&roundIndex=" + roundIndex, null, 10000);
+  if (r.ok && r.json && typeof r.json.topic === "string") return r.json.topic;
+  return null;
+}
 async function fetchFeedback(day, roundIndex, word, wordLength) {
   if (!CFG.WORKER_BASE_URL) return { ok: false, down: true, reason: "no-worker" };
   const r = await fetchJson(CFG.WORKER_BASE_URL.replace(/\/$/, "") + "/feedback",
