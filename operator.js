@@ -85,6 +85,36 @@ const I18N = {
     sendSettle: "Gửi settle (1 giao dịch / vòng)",
     footer: "AGC Wordle — trang operator. Không giữ key, không tự giao dịch. Commit = keccak256(bytes word + bytes32 salt) tính trong trình duyệt (ethers). Xem <a href=\"README.md\">README.md</a> để biết quy trình vận hành đầy đủ.",
   },
+  zh: {
+    tagline: "只有合约所有者才能 commit / reveal / settle。每笔交易都需要在钱包中确认。",
+    connTitle: "连接", netLabel: "网络",
+    netMain: "BSC 主网 (56) — 真实资金", netTest: "BSC 测试网 (97) — 测试",
+    dayLabel: "UTC 日期（默认：今天）",
+    connectWallet: "连接钱包", notConnected: "未连接。",
+    ownerLabel: "合约所有者", contractLabel: "合约",
+    notOwnerTitle: "该钱包不是所有者。",
+    notOwnerText: "此页面对你仅为只读 — commit / reveal / settle 按钮已锁定。",
+    notDeployedTitle: "合约尚未部署。",
+    notDeployedText: "config.js 中还没有合约地址 — 部署后填写，然后重新加载。",
+    stateTitle: "当日轮次状态", refresh: "重新加载",
+    refundTitle: "已过公布截止时间的轮次（可退款）",
+    commitTitle: "早上 — 提交 3 个单词（1 笔交易）",
+    commitIntro: "选择 3 个 4–8 个字母的单词（来自词表）+ 3 个随机 salt。页面在浏览器中计算 commit = keccak256（bytes word + bytes32 salt），然后发送一笔 commitRounds 交易，包含全部 3 轮。",
+    saltWarnTitle: "请妥善保管 salt。",
+    saltWarnText: "当天结束后的 reveal 需要准确的 word + salt。提交后请立即将 3 组 word/salt 保存到 worker secrets（WORDS_JSON / SALTS_JSON）中 — 丢失 salt 将导致该轮永远无法公布，玩家会申请退款。",
+    computeCommits: "计算 3 个 commit",
+    sendCommit: "发送 commitRounds（1 笔交易）",
+    revealTitle: "当天结束 — 公布 3 个单词（1 笔交易）",
+    revealIntro: "只有在当天结束后（UTC）才能 reveal。请重新输入每轮准确的 word + salt — 页面会重新计算 commit 并与链上 commit 对照，然后再发送。",
+    verifyCommits: "检查 commit 是否与链上一致",
+    sendReveal: "发送 revealRounds（1 笔交易）",
+    settleTitle: "Settle — 确认每轮的获胜者",
+    settleIntro: "选择日期 + 已公布的轮次。页面读取 GuessMade 事件，列出每位玩家及其猜测，并自动推荐获胜者（猜中单词、最早猜中）— 你仍需勾选确认，然后为该轮发送一笔 settle 交易。无人获胜的轮次：发送空列表的 settle，让 90% 的奖池滚入次日。",
+    settleRoundLabel: "需要结算的轮次",
+    loadGuesses: "加载该轮的猜测",
+    sendSettle: "发送 settle（每轮 1 笔交易）",
+    footer: "AGC Wordle — operator 页面。不持有密钥，不自动交易。Commit = keccak256（bytes word + bytes32 salt），在浏览器中计算（ethers）。完整操作流程见 <a href=\"README.md\">README.md</a>。",
+  },
 };
 let currentLang = "vi";
 function tr(key) {
@@ -104,14 +134,16 @@ function applyLang(lang) {
     const k = el.getAttribute("data-i18n-html");
     if (dict[k] != null) el.innerHTML = dict[k];
   });
-  $("lang-toggle").textContent = lang === "vi" ? "English" : "Tiếng Việt";
+  const nextLabel = { vi: "English", en: "中文", zh: "Tiếng Việt" };
+  $("lang-toggle").textContent = nextLabel[lang] || "English";
   try { localStorage.setItem("aw-lang", lang); } catch (e) {}
 }
 (function initLang() {
   let saved = null;
   try { saved = localStorage.getItem("aw-lang"); } catch (e) {}
   applyLang(saved || "vi");
-  $("lang-toggle").addEventListener("click", () => applyLang(currentLang === "vi" ? "en" : "vi"));
+  const order = ["vi", "en", "zh"];
+  $("lang-toggle").addEventListener("click", () => applyLang(order[(order.indexOf(currentLang) + 1) % order.length]));
 })();
 
 /* ---------- state ---------- */
