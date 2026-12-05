@@ -86,6 +86,8 @@ const I18N = {
     whyNotOpen: "Round not open — the operator has not committed a word yet.",
     whyRevealed: "Day over, answer revealed.", whyUsedUp: "You used all 6 guesses in this round.",
     guessBtn: "Guess — 10,000 AGC",
+    pillPerGuess: "10,000 AGC / GUESS", pillPerRound: "6 GUESSES / ROUND",
+    contractLabel: "AGCWordle contract: ", contractNotDeployed: "AGCWordle contract: not deployed yet (see README.md).",
     footer: "AGC Wordle — static site, no backend. Data from BSC public RPC + the feedback worker. No keys held, no auto-transactions — every transaction needs your confirmation in the wallet. The secret word is committed first and revealed after the day ends. See <a href=\"README.md\">README.md</a> for config and deploy status.",
   },
   vi: {
@@ -138,6 +140,8 @@ const I18N = {
     whyNotOpen: "Vòng chưa mở — operator chưa commit từ.",
     whyRevealed: "Đã hết ngày, đáp án đã công bố.", whyUsedUp: "Bạn đã dùng hết 6 lượt ở vòng này.",
     guessBtn: "Đoán — 10.000 AGC",
+    pillPerGuess: "10.000 AGC / LƯỢT ĐOÁN", pillPerRound: "6 LƯỢT / VÒNG",
+    contractLabel: "Hợp đồng AGCWordle: ", contractNotDeployed: "Hợp đồng AGCWordle: chưa deploy (xem README.md).",
     footer: "AGC Wordle — trang tĩnh, không backend. Dữ liệu đọc từ BSC public RPC + worker feedback. Không giữ key, không tự giao dịch — mọi giao dịch đều cần bạn xác nhận trong ví. Từ bí mật được commit trước, công bố sau khi hết ngày. Xem <a href=\"README.md\">README.md</a> để biết cấu hình và trạng thái deploy.",
   },
   zh: {
@@ -190,6 +194,8 @@ const I18N = {
     whyNotOpen: "本轮未开始 — 运营方尚未提交单词。",
     whyRevealed: "当天已结束，答案已公布。", whyUsedUp: "你已用完本轮的 6 次机会。",
     guessBtn: "猜测 — 10,000 AGC",
+    pillPerGuess: "10,000 AGC / 次猜测", pillPerRound: "每轮 6 次",
+    contractLabel: "AGCWordle 合约：", contractNotDeployed: "AGCWordle 合约：尚未部署（见 README.md）。",
     footer: "AGC Wordle — 静态网站，无后端。数据来自 BSC 公共 RPC + 反馈 worker。不持有密钥，不自动交易 — 每笔交易都需要在钱包中确认。秘密单词先提交哈希，当天结束后公布。配置和部署状态见 <a href=\"README.md\">README.md</a>。",
   },
 };
@@ -381,13 +387,11 @@ $("net-select").addEventListener("change", async (e) => {
 function renderContractLine() {
   const el = $("contract-line");
   if (!state.contractAddr) {
-    el.textContent = currentLang === "vi"
-      ? "Hợp đồng AGCWordle: chưa deploy (xem README.md)."
-      : "AGCWordle contract: not deployed yet (see README.md).";
+    el.textContent = tr("contractNotDeployed");
     return;
   }
   const scan = state.chainId === 97 ? "https://testnet.bscscan.com/address/" : "https://bscscan.com/address/";
-  el.innerHTML = (currentLang === "vi" ? "Hợp đồng AGCWordle: " : "AGCWordle contract: ") +
+  el.innerHTML = tr("contractLabel") +
     '<a class="addr" href="' + scan + esc(state.contractAddr) + '" target="_blank" rel="noopener">' + esc(state.contractAddr) + "</a>";
 }
 
