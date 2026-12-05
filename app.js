@@ -76,6 +76,16 @@ const I18N = {
     hintLabel: "Hint",
     topicDefi: "DeFi", topicTrading: "Trading", topicBlockchain: "Blockchain", topicAi: "AI & Agents",
     topicWallet: "Wallet & Account", topicSecurity: "Security", topicMarket: "Market", topicGeneral: "General Web3",
+    roundTitle: "Round {n}",
+    stateSettled: "Settled", stateRevealed: "Revealed", stateLive: "Live (committed)", stateNotOpen: "Not open (no commit)",
+    gridNotCommitted: "Round not committed yet — word length unknown (4–8 letters). The grid appears once the operator commits a word.",
+    metaPool: "Pool: ", metaWordLength: "Word length: ", metaLetters: "letters", metaUnknown: "unknown",
+    metaGuesses: "Guesses: ", metaYourGuesses: "Your guesses: ", answerLabel: "Answer: ",
+    whyConnect: "Connect a wallet to guess.", whyNoContract: "Contract not deployed yet.",
+    whyNoAgentId: "This wallet holds no Agent ID.", whyRpc: "Could not read this round (RPC error).",
+    whyNotOpen: "Round not open — the operator has not committed a word yet.",
+    whyRevealed: "Day over, answer revealed.", whyUsedUp: "You used all 6 guesses in this round.",
+    guessBtn: "Guess — 10,000 AGC",
     footer: "AGC Wordle — static site, no backend. Data from BSC public RPC + the feedback worker. No keys held, no auto-transactions — every transaction needs your confirmation in the wallet. The secret word is committed first and revealed after the day ends. See <a href=\"README.md\">README.md</a> for config and deploy status.",
   },
   vi: {
@@ -118,6 +128,16 @@ const I18N = {
     hintLabel: "Gợi ý",
     topicDefi: "DeFi", topicTrading: "Giao dịch", topicBlockchain: "Blockchain", topicAi: "AI & Agent",
     topicWallet: "Ví & Tài khoản", topicSecurity: "Bảo mật", topicMarket: "Thị trường", topicGeneral: "Web3 chung",
+    roundTitle: "Vòng {n}",
+    stateSettled: "Đã settle", stateRevealed: "Đã công bố đáp án", stateLive: "Đang chơi (đã commit)", stateNotOpen: "Chưa mở (chưa commit)",
+    gridNotCommitted: "Vòng chưa commit — độ dài từ chưa biết (4–8 chữ cái). Lưới sẽ hiện sau khi operator commit từ.",
+    metaPool: "Pool: ", metaWordLength: "Độ dài từ: ", metaLetters: "chữ", metaUnknown: "chưa biết",
+    metaGuesses: "Tổng lượt đoán: ", metaYourGuesses: "Bạn đã đoán: ", answerLabel: "Đáp án: ",
+    whyConnect: "Kết nối ví để đoán.", whyNoContract: "Hợp đồng chưa deploy.",
+    whyNoAgentId: "Ví này không có Agent ID.", whyRpc: "Không đọc được vòng này (RPC lỗi).",
+    whyNotOpen: "Vòng chưa mở — operator chưa commit từ.",
+    whyRevealed: "Đã hết ngày, đáp án đã công bố.", whyUsedUp: "Bạn đã dùng hết 6 lượt ở vòng này.",
+    guessBtn: "Đoán — 10.000 AGC",
     footer: "AGC Wordle — trang tĩnh, không backend. Dữ liệu đọc từ BSC public RPC + worker feedback. Không giữ key, không tự giao dịch — mọi giao dịch đều cần bạn xác nhận trong ví. Từ bí mật được commit trước, công bố sau khi hết ngày. Xem <a href=\"README.md\">README.md</a> để biết cấu hình và trạng thái deploy.",
   },
   zh: {
@@ -160,6 +180,16 @@ const I18N = {
     hintLabel: "提示",
     topicDefi: "DeFi", topicTrading: "交易", topicBlockchain: "区块链", topicAi: "AI 与智能体",
     topicWallet: "钱包与账户", topicSecurity: "安全", topicMarket: "市场", topicGeneral: "Web3 通用",
+    roundTitle: "第 {n} 轮",
+    stateSettled: "已结算", stateRevealed: "已公布答案", stateLive: "进行中（已提交）", stateNotOpen: "未开始（未提交）",
+    gridNotCommitted: "本轮尚未提交 — 单词长度未知（4–8 个字母）。运营方提交单词后将显示网格。",
+    metaPool: "奖池：", metaWordLength: "单词长度：", metaLetters: "个字母", metaUnknown: "未知",
+    metaGuesses: "总猜测：", metaYourGuesses: "你已猜：", answerLabel: "答案：",
+    whyConnect: "请连接钱包进行猜测。", whyNoContract: "合约尚未部署。",
+    whyNoAgentId: "该钱包没有 Agent ID。", whyRpc: "无法读取本轮（RPC 错误）。",
+    whyNotOpen: "本轮未开始 — 运营方尚未提交单词。",
+    whyRevealed: "当天已结束，答案已公布。", whyUsedUp: "你已用完本轮的 6 次机会。",
+    guessBtn: "猜测 — 10,000 AGC",
     footer: "AGC Wordle — 静态网站，无后端。数据来自 BSC 公共 RPC + 反馈 worker。不持有密钥，不自动交易 — 每笔交易都需要在钱包中确认。秘密单词先提交哈希，当天结束后公布。配置和部署状态见 <a href=\"README.md\">README.md</a>。",
   },
 };
@@ -186,7 +216,21 @@ function applyLang(lang) {
   const nextLabel = { vi: "English", en: "中文", zh: "Tiếng Việt" };
   if (toggle) toggle.textContent = nextLabel[lang] || "English";
   try { localStorage.setItem("aw-lang", lang); } catch (e) {}
+  if (langReady) {
+    // Re-render everything the page builds dynamically (round cards,
+    // contract line, wallet status) so the WHOLE page switches language,
+    // not just the static labels. Fire-and-forget: the DOM updates when
+    // the data returns.
+    renderContractLine();
+    refreshRounds();
+    if (state.address) refreshWalletInfo();
+  }
 }
+// Set to true once the page is fully initialised (`state` exists).
+// applyLang re-renders dynamic content only after that point — calling
+// refreshRounds during init would touch `state` before its `const`
+// declaration runs (temporal dead zone).
+let langReady = false;
 function initLang() {
   let saved = null;
   try { saved = localStorage.getItem("aw-lang"); } catch (e) {}
@@ -195,6 +239,11 @@ function initLang() {
   $("lang-toggle").addEventListener("click", () => applyLang(order[(order.indexOf(currentLang) + 1) % order.length]));
 }
 initLang();
+// Keep open tabs in sync: switching language in one tab updates the others.
+// (The `storage` event only fires in tabs other than the one that changed it.)
+window.addEventListener("storage", (e) => {
+  if (e.key === "aw-lang" && e.newValue && I18N[e.newValue] && e.newValue !== currentLang) applyLang(e.newValue);
+});
 
 /* ---------- tabs ---------- */
 document.querySelectorAll("nav.tabs button").forEach((btn) => {
@@ -469,11 +518,11 @@ $("invite-copy").addEventListener("click", async () => {
 /* ---------- rounds ---------- */
 function roundStateLabel(r) {
   if (!r) return "—";
-  if (r.settled) return currentLang === "vi" ? "Đã settle" : "Settled";
-  if (r.revealed) return currentLang === "vi" ? "Đã công bố đáp án" : "Revealed";
+  if (r.settled) return tr("stateSettled");
+  if (r.revealed) return tr("stateRevealed");
   if (r.commit !== "0x0000000000000000000000000000000000000000000000000000000000000000")
-    return currentLang === "vi" ? "Đang chơi (đã commit)" : "Live (committed)";
-  return currentLang === "vi" ? "Chưa mở (chưa commit)" : "Not open (no commit)";
+    return tr("stateLive");
+  return tr("stateNotOpen");
 }
 
 function tileClass(color) {
@@ -486,11 +535,7 @@ function renderGrid(roundIndex, guesses, wordLength) {
   // is genuinely unknown (getRound returns 0) — show a placeholder, never
   // a guessed 5-column grid.
   if (!wordLength || wordLength < 4 || wordLength > 8) {
-    return '<div class="wordle-placeholder"><p>' +
-      esc(currentLang === "vi"
-        ? "Vòng chưa commit — độ dài từ chưa biết (4–8 chữ cái). Lưới sẽ hiện sau khi operator commit từ."
-        : "Round not committed yet — word length unknown (4–8 letters). The grid appears once the operator commits a word.") +
-      "</p></div>";
+    return '<div class="wordle-placeholder"><p>' + esc(tr("gridNotCommitted")) + "</p></div>";
   }
   let html = '<div class="wordle-grid" style="--cols:' + wordLength + '">';
   for (let row = 0; row < 6; row++) {
@@ -578,31 +623,31 @@ async function refreshRounds() {
     const poolText = r ? fmtAgc(r.poolTotal) + " AGC" : "—";
     const rollText = r && r.rolloverIn > 0n ? " (rollover " + fmtAgc(r.rolloverIn) + " AGC)" : "";
     const wordHtml = r && r.revealed
-      ? '<p>' + (currentLang === "vi" ? "Đáp án: " : "Answer: ") + '<span class="word-chip">' + esc(ethers.toUtf8String(r.word)) + "</span></p>" : "";
+      ? '<p>' + tr("answerLabel") + '<span class="word-chip">' + esc(ethers.toUtf8String(r.word)) + "</span></p>" : "";
     const hintHtml = hintTopic
       ? '<p class="meta">' + esc(tr("hintLabel")) + ": <b>" + esc(tr("topic" + hintTopic.charAt(0).toUpperCase() + hintTopic.slice(1))) + "</b></p>"
       : "";
-    const whyNot = !state.address ? (currentLang === "vi" ? "Kết nối ví để đoán." : "Connect a wallet to guess.")
-      : !state.contractAddr ? (currentLang === "vi" ? "Hợp đồng chưa deploy." : "Contract not deployed yet.")
-      : state.isAgentIdHolder === false ? (currentLang === "vi" ? "Ví này không có Agent ID." : "This wallet holds no Agent ID.")
-      : !r ? (currentLang === "vi" ? "Không đọc được vòng này (RPC lỗi)." : "Could not read this round (RPC error).")
-      : r.commit === "0x0000000000000000000000000000000000000000000000000000000000000000" ? (currentLang === "vi" ? "Vòng chưa mở — operator chưa commit từ." : "Round not open — the operator has not committed a word yet.")
-      : r.revealed ? (currentLang === "vi" ? "Đã hết ngày, đáp án đã công bố." : "Day over, answer revealed.")
-      : used >= CFG.MAX_GUESSES_PER_ROUND ? (currentLang === "vi" ? "Bạn đã dùng hết 6 lượt ở vòng này." : "You used all 6 guesses in this round.")
+    const whyNot = !state.address ? tr("whyConnect")
+      : !state.contractAddr ? tr("whyNoContract")
+      : state.isAgentIdHolder === false ? tr("whyNoAgentId")
+      : !r ? tr("whyRpc")
+      : r.commit === "0x0000000000000000000000000000000000000000000000000000000000000000" ? tr("whyNotOpen")
+      : r.revealed ? tr("whyRevealed")
+      : used >= CFG.MAX_GUESSES_PER_ROUND ? tr("whyUsedUp")
       : "";
-    html += '<div class="panel"><div class="round-head"><h3>' + (currentLang === "vi" ? "Vòng " : "Round ") + (i + 1) + '</h3>' +
+    html += '<div class="panel"><div class="round-head"><h3>' + esc(tr("roundTitle").replace("{n}", String(i + 1))) + '</h3>' +
       '<span class="round-state">' + esc(roundStateLabel(r)) + '</span></div>' +
-      '<p class="meta">' + (currentLang === "vi" ? "Pool: " : "Pool: ") + "<b>" + esc(poolText) + "</b>" + esc(rollText) +
-      " · " + (currentLang === "vi" ? "Độ dài từ: " : "Word length: ") + (wordLength ? wordLength + " " + (currentLang === "vi" ? "chữ" : "letters") : (currentLang === "vi" ? "chưa biết" : "unknown")) +
-      " · " + (currentLang === "vi" ? "Tổng lượt đoán: " : "Guesses: ") + (r ? String(r.guessCount) : "—") +
-      " · " + (currentLang === "vi" ? "Bạn đã đoán: " : "Your guesses: ") + used + "/6</p>" +
+      '<p class="meta">' + tr("metaPool") + "<b>" + esc(poolText) + "</b>" + esc(rollText) +
+      " · " + tr("metaWordLength") + (wordLength ? wordLength + " " + tr("metaLetters") : tr("metaUnknown")) +
+      " · " + tr("metaGuesses") + (r ? String(r.guessCount) : "—") +
+      " · " + tr("metaYourGuesses") + used + "/6</p>" +
       hintHtml +
       wordHtml +
       renderGrid(i, guesses, wordLength) +
       '<div class="guess-row">' +
       '<input type="text" id="guess-input-' + i + '" maxlength="' + (wordLength || 8) + '" data-len="' + (wordLength || 0) + '" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="' + (wordLength ? "?".repeat(wordLength) : "????") + '" style="max-width:' + (wordLength ? Math.max(180, wordLength * 30) : 200) + 'px" ' + (canPlay ? "" : "disabled") + '>' +
       '<button type="button" class="guess-btn" data-round="' + i + '" ' + (canPlay ? "" : "disabled") + '>' +
-      (currentLang === "vi" ? "Đoán — 10.000 AGC" : "Guess — 10,000 AGC") + "</button></div>" +
+      tr("guessBtn") + "</button></div>" +
       (canPlay ? "" : '<p class="small muted">' + esc(whyNot) + "</p>") +
       '<p class="small" id="guess-status-' + i + '" role="status"></p></div>';
   }
@@ -901,6 +946,7 @@ $("claim-refresh").addEventListener("click", loadClaimList);
   state.contractAddr = contractAddressFor(state.chainId);
   $("deploy-note").hidden = !!state.contractAddr;
   renderContractLine();
+  langReady = true;
   tickCountdown();
   await refreshRounds();
 })();
