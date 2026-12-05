@@ -54,6 +54,7 @@ const I18N = {
     loadGuesses: "Load the round's guesses",
     sendSettle: "Send settle (1 transaction / round)",
     footer: "AGC Wordle — operator page. No keys held, no auto-transactions. Commit = keccak256(bytes word + bytes32 salt), computed in the browser (ethers). See <a href=\"README.md\">README.md</a> for the full operating routine.",
+    pageTitle: "AGC Wordle — Operator page",
   },
   vi: {
     tagline: "Chỉ owner của hợp đồng mới commit / reveal / settle được. Mọi giao dịch đều cần xác nhận trong ví.",
@@ -84,6 +85,7 @@ const I18N = {
     loadGuesses: "Tải lượt đoán của vòng",
     sendSettle: "Gửi settle (1 giao dịch / vòng)",
     footer: "AGC Wordle — trang operator. Không giữ key, không tự giao dịch. Commit = keccak256(bytes word + bytes32 salt) tính trong trình duyệt (ethers). Xem <a href=\"README.md\">README.md</a> để biết quy trình vận hành đầy đủ.",
+    pageTitle: "AGC Wordle — Trang operator",
   },
   zh: {
     tagline: "只有合约所有者才能 commit / reveal / settle。每笔交易都需要在钱包中确认。",
@@ -114,6 +116,7 @@ const I18N = {
     loadGuesses: "加载该轮的猜测",
     sendSettle: "发送 settle（每轮 1 笔交易）",
     footer: "AGC Wordle — operator 页面。不持有密钥，不自动交易。Commit = keccak256（bytes word + bytes32 salt），在浏览器中计算（ethers）。完整操作流程见 <a href=\"README.md\">README.md</a>。",
+    pageTitle: "AGC Wordle — 运营页面",
   },
 };
 let currentLang = "vi";
@@ -125,6 +128,7 @@ function applyLang(lang) {
   if (!I18N[lang]) lang = "en";
   currentLang = lang;
   document.documentElement.lang = lang;
+  document.title = tr("pageTitle");
   const dict = I18N[lang];
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     const k = el.getAttribute("data-i18n");
