@@ -91,7 +91,34 @@ const I18N = {
     pageTitle: "AGC Wordle — Guess a 4–8 letter word, win AGC",
     loadingShort: "Loading…", checkingRounds: "Checking recent rounds…",
     scanningReferrals: "Scanning ReferralRewarded events on BSC (1,000-block chunks)…",
-    boardNotLoaded: "Not loaded yet — click “Reload”.", pastNotLoaded: "Not loaded yet.",
+    boardNotLoaded: "Not loaded yet — click “Reload”.",
+    pastNotLoaded: "Not loaded yet.",
+    noContractData: "Contract not deployed yet — no data.",
+    noReferrals: "No referrals recorded yet.",
+    scanDone0: "Scan finished, 0 events.",
+    thReferrer: "Referrer", thInvites: "Invites", thPoints: "Points",
+    pointsNote: "Points are ranking-only, not money.",
+    scannedEvents: "Scanned {n} events.",
+    boardLoadError: "Could not load the leaderboard — the RPC did not answer. Press “Reload” to retry.",
+    errorPrefix: "Error: ",
+    pastLineHead: "Day {d} · Round {n}",
+    pastLetters: "letters", pastGuessesLabel: "guesses: ",
+    noRoundsRevealed: "No rounds revealed yet.",
+    loadError: "Could not load — the RPC did not answer.",
+    notConnectedShort: "Not connected.",
+    noContractShort: "Contract not deployed yet.",
+    claimWinTitle: "Win — Day {d} · Round {n}",
+    claimableLabel: "Claimable: ", claimBtn: "Claim ",
+    refundTitle: "Refund — Day {d} · Round {n}",
+    refundDesc: "Round missed its reveal deadline. Refund: ",
+    refundUnit: "guesses", refundBtn: "Refund ",
+    noClaims: "Nothing to claim in the last 3 days.",
+    claimSent: "Claim sent, waiting: ", claimedOk: "Claimed ✓ — ",
+    claimFailed: "Claim failed on-chain.",
+    cancelledWallet: "Cancelled in the wallet.",
+    refundSent: "Refund sent, waiting: ", refundedOk: "Refunded ✓ — ",
+    refundFailed: "Refund failed on-chain.",
+    ethersLoadError: "Could not load ethers from the CDN — check your connection and reload.",
     pillPerGuess: "10,000 AGC / GUESS", pillPerRound: "6 GUESSES / ROUND",
     contractLabel: "AGCWordle contract: ", contractNotDeployed: "AGCWordle contract: not deployed yet (see README.md).",
     footer: "AGC Wordle — static site, no backend. Data from BSC public RPC + the feedback worker. No keys held, no auto-transactions — every transaction needs your confirmation in the wallet. The secret word is committed first and revealed after the day ends. See <a href=\"README.md\">README.md</a> for config and deploy status.",
@@ -151,7 +178,34 @@ const I18N = {
     pageTitle: "AGC Wordle — Đoán từ 4–8 chữ cái, thắng AGC",
     loadingShort: "Đang tải…", checkingRounds: "Đang kiểm tra các vòng gần đây…",
     scanningReferrals: "Đang quét sự kiện ReferralRewarded trên BSC (từng đoạn 1.000 block)…",
-    boardNotLoaded: "Chưa tải — bấm “Tải lại”.", pastNotLoaded: "Chưa tải.",
+    boardNotLoaded: "Chưa tải — bấm “Tải lại”.",
+    pastNotLoaded: "Chưa tải.",
+    noContractData: "Hợp đồng chưa deploy — chưa có dữ liệu.",
+    noReferrals: "Chưa có lượt mời nào được ghi nhận.",
+    scanDone0: "Đã quét xong, 0 sự kiện.",
+    thReferrer: "Người mời", thInvites: "Số người đã mời", thPoints: "Điểm",
+    pointsNote: "Điểm chỉ để xếp hạng, không phải tiền.",
+    scannedEvents: "Đã quét {n} sự kiện.",
+    boardLoadError: "Không tải được bảng xếp hạng — RPC không trả lời. Bấm “Tải lại” để thử lại.",
+    errorPrefix: "Lỗi: ",
+    pastLineHead: "Ngày {d} · Vòng {n}",
+    pastLetters: "chữ", pastGuessesLabel: "lượt đoán: ",
+    noRoundsRevealed: "Chưa có vòng nào được công bố.",
+    loadError: "Không tải được — RPC không trả lời.",
+    notConnectedShort: "Chưa kết nối ví.",
+    noContractShort: "Hợp đồng chưa deploy.",
+    claimWinTitle: "Thắng — Ngày {d} · Vòng {n}",
+    claimableLabel: "Được nhận: ", claimBtn: "Claim ",
+    refundTitle: "Hoàn tiền — Ngày {d} · Vòng {n}",
+    refundDesc: "Vòng quá hạn chưa công bố đáp án. Hoàn lại: ",
+    refundUnit: "lượt", refundBtn: "Refund ",
+    noClaims: "Không có khoản nào để nhận trong 3 ngày gần đây.",
+    claimSent: "Đã gửi claim, đang chờ: ", claimedOk: "Đã nhận xong ✓ — ",
+    claimFailed: "Claim thất bại trên chain.",
+    cancelledWallet: "Bạn đã hủy trong ví.",
+    refundSent: "Đã gửi refund, đang chờ: ", refundedOk: "Đã hoàn tiền xong ✓ — ",
+    refundFailed: "Refund thất bại trên chain.",
+    ethersLoadError: "Không tải được thư viện ethers từ CDN — kiểm tra mạng rồi tải lại trang.",
     pillPerGuess: "10.000 AGC / LƯỢT ĐOÁN", pillPerRound: "6 LƯỢT / VÒNG",
     contractLabel: "Hợp đồng AGCWordle: ", contractNotDeployed: "Hợp đồng AGCWordle: chưa deploy (xem README.md).",
     footer: "AGC Wordle — trang tĩnh, không backend. Dữ liệu đọc từ BSC public RPC + worker feedback. Không giữ key, không tự giao dịch — mọi giao dịch đều cần bạn xác nhận trong ví. Từ bí mật được commit trước, công bố sau khi hết ngày. Xem <a href=\"README.md\">README.md</a> để biết cấu hình và trạng thái deploy.",
@@ -211,7 +265,34 @@ const I18N = {
     pageTitle: "AGC Wordle — 猜 4–8 个字母的单词，赢取 AGC",
     loadingShort: "加载中…", checkingRounds: "正在检查最近轮次…",
     scanningReferrals: "正在扫描 BSC 上的 ReferralRewarded 事件（每段 1,000 个区块）…",
-    boardNotLoaded: "尚未加载 — 点击“重新加载”。", pastNotLoaded: "尚未加载。",
+    boardNotLoaded: "尚未加载 — 点击“重新加载”。",
+    pastNotLoaded: "尚未加载。",
+    noContractData: "合约尚未部署 — 暂无数据。",
+    noReferrals: "暂无邀请记录。",
+    scanDone0: "扫描完成，0 个事件。",
+    thReferrer: "邀请人", thInvites: "邀请人数", thPoints: "积分",
+    pointsNote: "积分仅用于排名，不是钱。",
+    scannedEvents: "已扫描 {n} 个事件。",
+    boardLoadError: "无法加载排行榜 — RPC 未响应。请点击“重新加载”重试。",
+    errorPrefix: "错误：",
+    pastLineHead: "第 {d} 天 · 第 {n} 轮",
+    pastLetters: "个字母", pastGuessesLabel: "猜测：",
+    noRoundsRevealed: "暂无已公布的轮次。",
+    loadError: "无法加载 — RPC 未响应。",
+    notConnectedShort: "未连接钱包。",
+    noContractShort: "合约尚未部署。",
+    claimWinTitle: "获胜 — 第 {d} 天 · 第 {n} 轮",
+    claimableLabel: "可领取：", claimBtn: "领取 ",
+    refundTitle: "退款 — 第 {d} 天 · 第 {n} 轮",
+    refundDesc: "本轮已过公布截止时间。退款：",
+    refundUnit: "次", refundBtn: "退款 ",
+    noClaims: "最近 3 天内没有可领取的奖励。",
+    claimSent: "领取已发送，等待确认：", claimedOk: "领取完成 ✓ — ",
+    claimFailed: "链上领取失败。",
+    cancelledWallet: "已在钱包中取消。",
+    refundSent: "退款已发送，等待确认：", refundedOk: "退款完成 ✓ — ",
+    refundFailed: "链上退款失败。",
+    ethersLoadError: "无法从 CDN 加载 ethers 库 — 请检查网络后重新加载页面。",
     pillPerGuess: "10,000 AGC / 次猜测", pillPerRound: "每轮 6 次",
     contractLabel: "AGCWordle 合约：", contractNotDeployed: "AGCWordle 合约：尚未部署（见 README.md）。",
     footer: "AGC Wordle — 静态网站，无后端。数据来自 BSC 公共 RPC + 反馈 worker。不持有密钥，不自动交易 — 每笔交易都需要在钱包中确认。秘密单词先提交哈希，当天结束后公布。配置和部署状态见 <a href=\"README.md\">README.md</a>。",
@@ -423,7 +504,7 @@ function setWalletStatus(msg) { $("wallet-status").textContent = msg; }
 
 async function connectWallet() {
   if (typeof ethers === "undefined") {
-    setWalletStatus(currentLang === "vi" ? "Không tải được thư viện ethers từ CDN — kiểm tra mạng rồi tải lại trang." : "Could not load ethers from the CDN — check your connection and reload.");
+    setWalletStatus(tr("ethersLoadError"));
     return;
   }
   if (!window.ethereum) {
@@ -843,7 +924,7 @@ async function loadBoard() {
   const list = $("board-list");
   const status = $("board-status");
   if (!state.contractAddr) {
-    list.innerHTML = '<p class="empty">' + esc(currentLang === "vi" ? "Hợp đồng chưa deploy — chưa có dữ liệu." : "Contract not deployed yet — no data.") + "</p>";
+    list.innerHTML = '<p class="empty">' + esc(tr("noContractData")) + "</p>";
     return;
   }
   list.innerHTML = '<p class="spinner">' + esc(tr("scanningReferrals")) + "</p>";
@@ -857,29 +938,29 @@ async function loadBoard() {
       counts.set(referrer, (counts.get(referrer) || 0) + 1);
     });
     if (!counts.size) {
-      list.innerHTML = '<p class="empty">' + esc(currentLang === "vi" ? "Chưa có lượt mời nào được ghi nhận." : "No referrals recorded yet.") + "</p>";
-      status.textContent = currentLang === "vi" ? "Đã quét xong, 0 sự kiện." : "Scan finished, 0 events.";
+      list.innerHTML = '<p class="empty">' + esc(tr("noReferrals")) + "</p>";
+      status.textContent = tr("scanDone0");
       return;
     }
     const rows = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 50);
-    list.innerHTML = "<table><thead><tr><th>#</th><th>" + esc(currentLang === "vi" ? "Người mời" : "Referrer") + "</th><th>" +
-      esc(currentLang === "vi" ? "Số người đã mời" : "Invites") + "</th><th>" +
-      esc(currentLang === "vi" ? "Điểm" : "Points") + "</th></tr></thead><tbody>" +
+    list.innerHTML = "<table><thead><tr><th>#</th><th>" + esc(tr("thReferrer")) + "</th><th>" +
+      esc(tr("thInvites")) + "</th><th>" +
+      esc(tr("thPoints")) + "</th></tr></thead><tbody>" +
       rows.map(([addr, n], i) =>
         "<tr><td>" + (i + 1) + "</td><td class=\"mono\">" + esc(shortAddr(addr)) + "</td><td>" + n +
         "</td><td>" + (n * CFG.REFERRAL_POINTS) + "</td></tr>").join("") + "</tbody></table>" +
-      '<p class="small muted">' + esc(currentLang === "vi" ? "Điểm chỉ để xếp hạng, không phải tiền." : "Points are ranking-only, not money.") + "</p>";
-    status.textContent = (currentLang === "vi" ? "Đã quét " : "Scanned ") + logs.length + (currentLang === "vi" ? " sự kiện." : " events.");
+      '<p class="small muted">' + esc(tr("pointsNote")) + "</p>";
+    status.textContent = tr("scannedEvents").replace("{n}", String(logs.length));
   } catch (e) {
-    list.innerHTML = '<p class="empty">' + esc(currentLang === "vi" ? "Không tải được bảng xếp hạng — RPC không trả lời. Bấm “Tải lại” để thử lại." : "Could not load the leaderboard — the RPC did not answer. Press “Reload” to retry.") + "</p>";
-    status.textContent = currentLang === "vi" ? "Lỗi: " + (e.message || e) : "Error: " + (e.message || e);
+    list.innerHTML = '<p class="empty">' + esc(tr("boardLoadError")) + "</p>";
+    status.textContent = tr("errorPrefix") + (e.message || e);
   }
 }
 
 async function loadPastRounds() {
   const box = $("past-rounds");
   if (!state.contractAddr) {
-    box.innerHTML = '<p class="empty">' + esc(currentLang === "vi" ? "Hợp đồng chưa deploy — chưa có dữ liệu." : "Contract not deployed yet — no data.") + "</p>";
+    box.innerHTML = '<p class="empty">' + esc(tr("noContractData")) + "</p>";
     return;
   }
   box.innerHTML = '<p class="spinner">' + esc(tr("loadingShort")) + "</p>";
@@ -892,16 +973,16 @@ async function loadPastRounds() {
         const raw = await c.getRound(d, i);
         if (!raw[1] && raw[0] === "0x0000000000000000000000000000000000000000000000000000000000000000") continue;
         const pool = await c.poolOf(d, i);
-        html += "<p><b>" + (currentLang === "vi" ? "Ngày " : "Day ") + d + " · " + (currentLang === "vi" ? "Vòng " : "Round ") + (i + 1) + "</b> — " +
+        html += "<p><b>" + esc(tr("pastLineHead").replace("{d}", String(d)).replace("{n}", String(i + 1))) + "</b> — " +
           esc(roundStateLabel({ commit: raw[0], revealed: raw[1], settled: raw[7] })) +
-          (Number(raw[3]) > 0 ? " · " + String(raw[3]) + " " + (currentLang === "vi" ? "chữ" : "letters") : "") +
+          (Number(raw[3]) > 0 ? " · " + String(raw[3]) + " " + tr("pastLetters") : "") +
           (raw[1] ? ' · <span class="word-chip">' + esc(ethers.toUtf8String(raw[2])) + "</span>" : "") +
-          " · pool " + esc(fmtAgc(pool)) + " AGC · " + (currentLang === "vi" ? "lượt đoán: " : "guesses: ") + String(raw[8]) + "</p>";
+          " · pool " + esc(fmtAgc(pool)) + " AGC · " + tr("pastGuessesLabel") + String(raw[8]) + "</p>";
       }
     }
-    box.innerHTML = html || '<p class="empty">' + esc(currentLang === "vi" ? "Chưa có vòng nào được công bố." : "No rounds revealed yet.") + "</p>";
+    box.innerHTML = html || '<p class="empty">' + esc(tr("noRoundsRevealed")) + "</p>";
   } catch (e) {
-    box.innerHTML = '<p class="empty">' + esc(currentLang === "vi" ? "Không tải được — RPC không trả lời." : "Could not load — the RPC did not answer.") + "</p>";
+    box.innerHTML = '<p class="empty">' + esc(tr("loadError")) + "</p>";
   }
 }
 
@@ -911,8 +992,8 @@ $("board-refresh").addEventListener("click", () => { loadBoard(); loadPastRounds
 async function loadClaimList() {
   const box = $("claim-list");
   const status = $("claim-status");
-  if (!state.address) { box.innerHTML = '<p class="empty">' + esc(currentLang === "vi" ? "Chưa kết nối ví." : "Not connected.") + "</p>"; return; }
-  if (!state.contractAddr) { box.innerHTML = '<p class="empty">' + esc(currentLang === "vi" ? "Hợp đồng chưa deploy." : "Contract not deployed yet.") + "</p>"; return; }
+  if (!state.address) { box.innerHTML = '<p class="empty">' + esc(tr("notConnectedShort")) + "</p>"; return; }
+  if (!state.contractAddr) { box.innerHTML = '<p class="empty">' + esc(tr("noContractShort")) + "</p>"; return; }
   box.innerHTML = '<p class="spinner">' + esc(tr("checkingRounds")) + "</p>";
   status.textContent = "";
   try {
@@ -930,15 +1011,15 @@ async function loadClaimList() {
         const refundDeadline = (d + 1) * 86400 + 86400;
         const refundable = !revealed && used > 0n && !refunded && now > refundDeadline;
         if (claimable > 0n && !claimed) {
-          html += '<div class="card"><h3>' + esc(currentLang === "vi" ? "Thắng — Ngày " : "Win — Day ") + d + " · " + esc(currentLang === "vi" ? "Vòng " : "Round ") + (i + 1) +
-            '</h3><p>' + esc(currentLang === "vi" ? "Được nhận: " : "Claimable: ") + "<b>" + esc(fmtAgc(claimable)) + " AGC</b></p>" +
-            '<button type="button" data-claim="' + d + ":" + i + '">' + esc(currentLang === "vi" ? "Claim " : "Claim ") + esc(fmtAgc(claimable)) + ' AGC</button></div>';
+          html += '<div class="card"><h3>' + esc(tr("claimWinTitle").replace("{d}", String(d)).replace("{n}", String(i + 1))) +
+            '</h3><p>' + esc(tr("claimableLabel")) + "<b>" + esc(fmtAgc(claimable)) + " AGC</b></p>" +
+            '<button type="button" data-claim="' + d + ":" + i + '">' + esc(tr("claimBtn")) + esc(fmtAgc(claimable)) + ' AGC</button></div>';
         }
         if (refundable) {
           const amount = 10000n * used;
-          html += '<div class="card"><h3>' + esc(currentLang === "vi" ? "Hoàn tiền — Ngày " : "Refund — Day ") + d + " · " + esc(currentLang === "vi" ? "Vòng " : "Round ") + (i + 1) +
-            '</h3><p>' + esc(currentLang === "vi" ? "Vòng quá hạn chưa công bố đáp án. Hoàn lại: " : "Round missed its reveal deadline. Refund: ") + "<b>" + esc(fmtAgc(amount)) + " AGC</b> (" + String(used) + " " + esc(currentLang === "vi" ? "lượt" : "guesses") + ")</p>" +
-            '<button type="button" class="secondary" data-refund="' + d + ":" + i + '">' + esc(currentLang === "vi" ? "Refund " : "Refund ") + esc(fmtAgc(amount)) + ' AGC</button></div>';
+          html += '<div class="card"><h3>' + esc(tr("refundTitle").replace("{d}", String(d)).replace("{n}", String(i + 1))) +
+            '</h3><p>' + esc(tr("refundDesc")) + "<b>" + esc(fmtAgc(amount)) + " AGC</b> (" + String(used) + " " + esc(tr("refundUnit")) + ")</p>" +
+            '<button type="button" class="secondary" data-refund="' + d + ":" + i + '">' + esc(tr("refundBtn")) + esc(fmtAgc(amount)) + ' AGC</button></div>';
         }
         if (settled && claimable === 0n && used > 0n) {
           // Settled round the player played but did not win — silent row, no button.
@@ -946,12 +1027,12 @@ async function loadClaimList() {
         void commit;
       }
     }
-    box.innerHTML = html || '<p class="empty">' + esc(currentLang === "vi" ? "Không có khoản nào để nhận trong 3 ngày gần đây." : "Nothing to claim in the last 3 days.") + "</p>";
+    box.innerHTML = html || '<p class="empty">' + esc(tr("noClaims")) + "</p>";
     box.querySelectorAll("[data-claim]").forEach((b) => b.addEventListener("click", () => doClaim(b.dataset.claim)));
     box.querySelectorAll("[data-refund]").forEach((b) => b.addEventListener("click", () => doRefund(b.dataset.refund)));
   } catch (e) {
-    box.innerHTML = '<p class="empty">' + esc(currentLang === "vi" ? "Không tải được — RPC không trả lời." : "Could not load — the RPC did not answer.") + "</p>";
-    status.textContent = "Error: " + (e.message || e);
+    box.innerHTML = '<p class="empty">' + esc(tr("loadError")) + "</p>";
+    status.textContent = tr("errorPrefix") + (e.message || e);
   }
 }
 
@@ -960,16 +1041,16 @@ async function doClaim(key) {
   try {
     const signerContract = new ethers.Contract(state.contractAddr, CFG.ABI, state.signer);
     const tx = await signerContract.claim(d, i);
-    $("claim-status").textContent = (currentLang === "vi" ? "Đã gửi claim, đang chờ: " : "Claim sent, waiting: ") + tx.hash;
+    $("claim-status").textContent = tr("claimSent") + tx.hash;
     const rec = await tx.wait();
     $("claim-status").textContent = rec.status === 1n || rec.status === 1
-      ? (currentLang === "vi" ? "Đã nhận xong ✓ — " : "Claimed ✓ — ") + tx.hash
-      : (currentLang === "vi" ? "Claim thất bại trên chain." : "Claim failed on-chain.");
+      ? tr("claimedOk") + tx.hash
+      : tr("claimFailed");
     loadClaimList();
   } catch (e) {
     $("claim-status").textContent = (e && e.code === 4001)
-      ? (currentLang === "vi" ? "Bạn đã hủy trong ví." : "Cancelled in the wallet.")
-      : (currentLang === "vi" ? "Lỗi: " : "Error: ") + (e.message || e);
+      ? tr("cancelledWallet")
+      : tr("errorPrefix") + (e.message || e);
   }
 }
 
@@ -978,16 +1059,16 @@ async function doRefund(key) {
   try {
     const signerContract = new ethers.Contract(state.contractAddr, CFG.ABI, state.signer);
     const tx = await signerContract.refund(d, i);
-    $("claim-status").textContent = (currentLang === "vi" ? "Đã gửi refund, đang chờ: " : "Refund sent, waiting: ") + tx.hash;
+    $("claim-status").textContent = tr("refundSent") + tx.hash;
     const rec = await tx.wait();
     $("claim-status").textContent = rec.status === 1n || rec.status === 1
-      ? (currentLang === "vi" ? "Đã hoàn tiền xong ✓ — " : "Refunded ✓ — ") + tx.hash
-      : (currentLang === "vi" ? "Refund thất bại trên chain." : "Refund failed on-chain.");
+      ? tr("refundedOk") + tx.hash
+      : tr("refundFailed");
     loadClaimList();
   } catch (e) {
     $("claim-status").textContent = (e && e.code === 4001)
-      ? (currentLang === "vi" ? "Bạn đã hủy trong ví." : "Cancelled in the wallet.")
-      : (currentLang === "vi" ? "Lỗi: " : "Error: ") + (e.message || e);
+      ? tr("cancelledWallet")
+      : tr("errorPrefix") + (e.message || e);
   }
 }
 
