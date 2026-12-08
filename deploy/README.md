@@ -19,9 +19,9 @@ by anyone but the user, no auto-deploy).
 1. Open this page in MetaMask's in-app browser (phone) or a desktop browser
    with MetaMask. Default network is **BSC Testnet (97)**.
 2. Get free tBNB from the official faucet:
-   `https://testnet.bnbchain.org/faucet-smart` — deploy costs roughly 2M
-   gas, well under 0.01 tBNB (the exact figure comes from the gas preview
-   on the page).
+   `https://testnet.bnbchain.org/faucet-smart` — deploy costs roughly 2.5M
+   gas (v2 measured 2,461,725 gas on Hardhat), well under 0.01 tBNB (the
+   exact figure comes from the gas preview on the page).
 3. Click **Connect wallet**. Check the address shown is your deploy wallet.
    The wallet will ask to switch/add BSC Testnet if needed.
 4. Check the two fixed addresses on the page against the source:
@@ -31,9 +31,8 @@ by anyone but the user, no auto-deploy).
 5. Click **Preview gas fee**. The page calls `estimateGas` on the real
    deploy transaction and shows gas, gas price, cost in tBNB + USDT
    equivalent (CoinGecko; "—" if CoinGecko fails). Reference from local
-   measurement on the previous build: 1,895,953 gas ≈ 0.00569 BNB at 3
-   gwei — the live preview on the page is authoritative for the current
-   variable-length build.
+   measurement on the v2 build: 2,461,725 gas — the live preview on the page
+   is authoritative.
 6. Click **Deploy AGCWordle** and confirm in MetaMask. Wait for the
    confirmation.
 7. The page shows the deployed address + tx + block, and a ready-to-paste
@@ -48,7 +47,9 @@ by anyone but the user, no auto-deploy).
 ### Mainnet — only after testnet + explicit Ok
 
 1. Play a full round on testnet first (operator commits → guess → reveal →
-   settle → claim) and confirm the game site works end to end.
+   winner registers via claimWin within 48h → anyone settles → winner
+   claims) and confirm the game site works end to end. Also test a refund
+   round (commit, never reveal, wait past the 24h deadline, refund).
 2. Switch the page to **BSC Mainnet (56)**. The page shows a prominent
    warning and the Deploy button stays disabled until you tick the confirm
    checkbox.
@@ -65,9 +66,9 @@ by anyone but the user, no auto-deploy).
   addresses are shown read-only for a visual check. (An earlier draft of
   this task assumed constructor args; that is wrong for this contract.)
 - Bytecode in `deploy.js` matches `contracts/build/AGCWordle.json`
-  byte-for-byte (19,882 chars incl. `0x`, verified by script after
+  byte-for-byte (21,966 chars incl. `0x`, verified by script after
   injection). ABI in `deploy.js` and `site/config.js` is identical to
-  `contracts/AGCWordle.abi.json` (65 entries).
+  `contracts/AGCWordle.abi.json` (78 entries).
 - Words are variable-length (4–8 letters) since the 2026-12-04 contract
   revision: `commitRounds` now takes a `wordLengths` array, `guess` /
   `reveal` take `bytes` words, and `getRound` returns `wordLength` at
@@ -76,8 +77,11 @@ by anyone but the user, no auto-deploy).
   salt))` — identical hash to the old `bytes5` formula for 5-letter words.
 - Compiler: solc `0.8.20+commit.a1b79de6`, optimizer enabled, 200 runs —
   the same settings for BscScan verification.
-- The deployer becomes `owner` — only that wallet can commit / reveal /
-  settle from `site/operator.html`. Deploy from the right wallet.
+- The deployer becomes `owner` — only that wallet can commit / reveal
+  from `site/operator.html`. **v2: settle is permissionless** (anyone can
+  call it after the 48h claim window) and winners register themselves via
+  `claimWin` from the game page. Deploy from the right wallet — there is NO
+  `transferOwnership`, so the deployer wallet owns the game forever.
 
 ## Preview locally
 
