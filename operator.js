@@ -1,5 +1,9 @@
 /* AGC Wordle — operator page. Vanilla JS, no build step.
- * Owner-only actions: commitRounds / revealRounds / settle (1 tx each).
+ * Owner-only actions: commitRounds / revealRounds (1 tx each).
+ * Settle is PERMISSIONLESS in v2: anyone can call settle(day, roundIndex)
+ * after the 48h claim window — winners register themselves via claimWin.
+ * Sweeping a never-revealed round's rollover is also permissionless
+ * (sweepRollover). This page never holds keys or auto-transacts.
  * Commits are computed in-browser with ethers:
  *   commit = keccak256(abi.encodePacked(bytes word, bytes32 salt))
  * — exactly what AGCWordle.sol verifies in reveal(), and exactly what the
@@ -26,20 +30,20 @@ const ZERO_COMMIT = "0x000000000000000000000000000000000000000000000000000000000
 /* ---------- i18n (VI default) ---------- */
 const I18N = {
   en: {
-    tagline: "Only the contract owner can commit / reveal / settle. Every transaction needs your wallet confirmation.",
+    tagline: "Only the contract owner can commit / reveal. Settle is permissionless — anyone can settle a round after its 48h claim window. Every transaction needs your wallet confirmation.",
     connTitle: "Connect", netLabel: "Network",
     netMain: "BSC Mainnet (56) — real money", netTest: "BSC Testnet (97) — testing",
     dayLabel: "UTC day (default: today)",
     connectWallet: "Connect wallet", notConnected: "Not connected.",
     ownerLabel: "Contract owner", contractLabel: "Contract",
     notOwnerTitle: "This wallet is not the owner.",
-    notOwnerText: "This page is read-only for you — commit / reveal / settle buttons are locked.",
+    notOwnerText: "This page is read-only for you — commit / reveal buttons are locked. Settle is permissionless, anyone can send it.",
     notDeployedTitle: "Contract not deployed yet.",
     notDeployedText: "No contract address in config.js — fill it after deploy, then reload.",
     stateTitle: "Round state for the day", refresh: "Reload",
     refundTitle: "Rounds past the reveal deadline (refundable)",
     commitTitle: "Morning — Commit 3 words (1 transaction)",
-    commitIntro: "Pick 3 words, 4–8 letters each (from the wordlist) + 3 random salts. The page computes commit = keccak256(bytes word + bytes32 salt) in the browser, then sends one commitRounds transaction for all 3 rounds.",
+    commitIntro: "Pick 3 words, 4–8 letters each (from your private list file worker/wordlist-private.json — never published) + 3 random salts. The page computes commit = keccak256(bytes word + bytes32 salt) in the browser, then sends one commitRounds transaction for all 3 rounds.",
     saltWarnTitle: "Keep the salts safe.",
     saltWarnText: "The end-of-day reveal needs the exact word + salt. Save all 3 word/salt pairs into the worker secrets (WORDS_JSON / SALTS_JSON) right after committing — lose a salt and that round can never be revealed, and players will refund.",
     computeCommits: "Compute the 3 commits",
@@ -48,29 +52,29 @@ const I18N = {
     revealIntro: "Revealing is only possible after the day ends (UTC). Re-enter the exact word + salt per round — the page recomputes the commit and checks it against the on-chain commit before sending.",
     verifyCommits: "Check commits match the chain",
     sendReveal: "Send revealRounds (1 transaction)",
-    settleTitle: "Settle — confirm the winners of each round",
-    settleIntro: "Pick a day + an already-revealed round. The page reads GuessMade events, lists each player and their guesses, and auto-suggests winners (guessed the word, earliest correct attempt) — you still tick to confirm, then send one settle transaction for that round. A round with no winners: send settle with an empty list so 90% of the pool rolls over to the next day.",
+    settleTitle: "Settle — after the 48h claim window (permissionless)",
+    settleIntro: "Pick a day + an already-revealed round. Winners register themselves on-chain (claimWin) within 48h of the reveal — this page shows who registered and their weight. After the 48h window, ANYONE can send settle (no winner list): registered winners split 90% by weight, and a round with no registered winners rolls 90% to the next day automatically.",
     settleRoundLabel: "Round to settle",
     loadGuesses: "Load the round's guesses",
-    sendSettle: "Send settle (1 transaction / round)",
+    sendSettle: "Send settle (1 transaction / round, anyone)",
     footer: "AGC Wordle — operator page. No keys held, no auto-transactions. Commit = keccak256(bytes word + bytes32 salt), computed in the browser (ethers). See <a href=\"README.md\">README.md</a> for the full operating routine.",
     pageTitle: "AGC Wordle — Operator page",
   },
   vi: {
-    tagline: "Chỉ owner của hợp đồng mới commit / reveal / settle được. Mọi giao dịch đều cần xác nhận trong ví.",
+    tagline: "Chỉ owner của hợp đồng mới commit / reveal được. Settle thì ai cũng gọi được sau 48h kể từ lúc reveal. Mọi giao dịch đều cần xác nhận trong ví.",
     connTitle: "Kết nối", netLabel: "Mạng",
     netMain: "BSC Mainnet (56) — tiền thật", netTest: "BSC Testnet (97) — thử nghiệm",
     dayLabel: "Ngày UTC (mặc định: hôm nay)",
     connectWallet: "Kết nối ví", notConnected: "Chưa kết nối.",
     ownerLabel: "Owner hợp đồng", contractLabel: "Hợp đồng",
     notOwnerTitle: "Ví này không phải owner.",
-    notOwnerText: "Trang này chỉ xem được trạng thái ngày — các nút commit / reveal / settle đã bị khóa.",
+    notOwnerText: "Trang này chỉ xem được trạng thái ngày — các nút commit / reveal đã bị khóa. Nút settle thì ai cũng bấm được.",
     notDeployedTitle: "Hợp đồng chưa deploy.",
     notDeployedText: "Chưa có địa chỉ hợp đồng trong config.js — điền địa chỉ sau khi deploy rồi tải lại trang.",
     stateTitle: "Trạng thái các vòng trong ngày", refresh: "Tải lại",
     refundTitle: "Vòng quá hạn chưa reveal (có thể refund)",
     commitTitle: "Buổi sáng — Commit 3 từ (1 giao dịch)",
-    commitIntro: "Chọn 3 từ 4–8 chữ cái (trong wordlist) + 3 salt ngẫu nhiên. Trang tính commit = keccak256(bytes word + bytes32 salt) ngay trong trình duyệt, rồi gửi 1 giao dịch commitRounds cho cả 3 vòng.",
+    commitIntro: "Chọn 3 từ 4–8 chữ cái (trong file wordlist RIÊNG của bạn worker/wordlist-private.json — không public) + 3 salt ngẫu nhiên. Trang tính commit = keccak256(bytes word + bytes32 salt) ngay trong trình duyệt, rồi gửi 1 giao dịch commitRounds cho cả 3 vòng.",
     saltWarnTitle: "Giữ salt cẩn thận.",
     saltWarnText: "Reveal cuối ngày cần đúng word + đúng salt. Lưu cả 3 cặp word/salt vào worker secrets (WORDS_JSON / SALTS_JSON) ngay sau khi commit — mất salt là vòng đó không reveal được, người chơi sẽ refund.",
     computeCommits: "Tính 3 commit",
@@ -79,29 +83,29 @@ const I18N = {
     revealIntro: "Chỉ reveal được sau khi hết ngày (giờ UTC). Nhập lại đúng word + salt từng vòng — trang tính lại commit và đối chiếu với commit đã lưu trên chain trước khi gửi.",
     verifyCommits: "Kiểm tra commit khớp chain",
     sendReveal: "Gửi revealRounds (1 giao dịch)",
-    settleTitle: "Settle — chốt người thắng từng vòng",
-    settleIntro: "Chọn ngày + vòng đã reveal. Trang đọc sự kiện GuessMade, liệt kê từng người chơi và lượt đoán của họ, tự gợi ý người thắng (đoán đúng từ, tính lượt đúng sớm nhất) — bạn vẫn phải tick xác nhận rồi mới gửi 1 giao dịch settle cho vòng đó. Vòng không có ai thắng: gửi settle với danh sách rỗng để 90% pool rollover sang ngày sau.",
+    settleTitle: "Settle — sau 48h đăng ký thắng (ai cũng gọi được)",
+    settleIntro: "Chọn ngày + vòng đã reveal. Người thắng tự đăng ký trên chain (claimWin) trong 48h sau reveal — trang này cho thấy ai đã đăng ký và điểm của họ. Hết 48h, AI CŨNG gửi được settle (không cần danh sách thắng): người đã đăng ký chia 90% theo điểm, vòng không ai đăng ký thì 90% tự rollover sang ngày sau.",
     settleRoundLabel: "Vòng cần settle",
     loadGuesses: "Tải lượt đoán của vòng",
-    sendSettle: "Gửi settle (1 giao dịch / vòng)",
+    sendSettle: "Gửi settle (1 giao dịch / vòng, ai cũng gửi được)",
     footer: "AGC Wordle — trang operator. Không giữ key, không tự giao dịch. Commit = keccak256(bytes word + bytes32 salt) tính trong trình duyệt (ethers). Xem <a href=\"README.md\">README.md</a> để biết quy trình vận hành đầy đủ.",
     pageTitle: "AGC Wordle — Trang operator",
   },
   zh: {
-    tagline: "只有合约所有者才能 commit / reveal / settle。每笔交易都需要在钱包中确认。",
+    tagline: "只有合约所有者才能 commit / reveal。Settle 无需权限 — 公布后 48 小时，任何人都可以结算轮次。每笔交易都需要在钱包中确认。",
     connTitle: "连接", netLabel: "网络",
     netMain: "BSC 主网 (56) — 真实资金", netTest: "BSC 测试网 (97) — 测试",
     dayLabel: "UTC 日期（默认：今天）",
     connectWallet: "连接钱包", notConnected: "未连接。",
     ownerLabel: "合约所有者", contractLabel: "合约",
     notOwnerTitle: "该钱包不是所有者。",
-    notOwnerText: "此页面对你仅为只读 — commit / reveal / settle 按钮已锁定。",
+    notOwnerText: "此页面对你仅为只读 — commit / reveal 按钮已锁定。Settle 无需权限，任何人都可以发送。",
     notDeployedTitle: "合约尚未部署。",
     notDeployedText: "config.js 中还没有合约地址 — 部署后填写，然后重新加载。",
     stateTitle: "当日轮次状态", refresh: "重新加载",
     refundTitle: "已过公布截止时间的轮次（可退款）",
     commitTitle: "早上 — 提交 3 个单词（1 笔交易）",
-    commitIntro: "选择 3 个 4–8 个字母的单词（来自词表）+ 3 个随机 salt。页面在浏览器中计算 commit = keccak256（bytes word + bytes32 salt），然后发送一笔 commitRounds 交易，包含全部 3 轮。",
+    commitIntro: "选择 3 个 4–8 个字母的单词（来自你的私人词表文件 worker/wordlist-private.json — 永不公开）+ 3 个随机 salt。页面在浏览器中计算 commit = keccak256（bytes word + bytes32 salt），然后发送一笔 commitRounds 交易，包含全部 3 轮。",
     saltWarnTitle: "请妥善保管 salt。",
     saltWarnText: "当天结束后的 reveal 需要准确的 word + salt。提交后请立即将 3 组 word/salt 保存到 worker secrets（WORDS_JSON / SALTS_JSON）中 — 丢失 salt 将导致该轮永远无法公布，玩家会申请退款。",
     computeCommits: "计算 3 个 commit",
@@ -110,11 +114,11 @@ const I18N = {
     revealIntro: "只有在当天结束后（UTC）才能 reveal。请重新输入每轮准确的 word + salt — 页面会重新计算 commit 并与链上 commit 对照，然后再发送。",
     verifyCommits: "检查 commit 是否与链上一致",
     sendReveal: "发送 revealRounds（1 笔交易）",
-    settleTitle: "Settle — 确认每轮的获胜者",
-    settleIntro: "选择日期 + 已公布的轮次。页面读取 GuessMade 事件，列出每位玩家及其猜测，并自动推荐获胜者（猜中单词、最早猜中）— 你仍需勾选确认，然后为该轮发送一笔 settle 交易。无人获胜的轮次：发送空列表的 settle，让 90% 的奖池滚入次日。",
+    settleTitle: "Settle — 48 小时登记窗口结束后（无需权限）",
+    settleIntro: "选择日期 + 已公布的轮次。获胜者需在公布后 48 小时内自行在链上登记（claimWin）— 本页显示谁已登记及其权重。48 小时后，任何人都可以发送 settle（无需获胜者名单）：已登记的获胜者按权重瓜分 90%，无人登记的轮次 90% 自动滚入次日。",
     settleRoundLabel: "需要结算的轮次",
     loadGuesses: "加载该轮的猜测",
-    sendSettle: "发送 settle（每轮 1 笔交易）",
+    sendSettle: "发送 settle（每轮 1 笔交易，任何人）",
     footer: "AGC Wordle — operator 页面。不持有密钥，不自动交易。Commit = keccak256（bytes word + bytes32 salt），在浏览器中计算（ethers）。完整操作流程见 <a href=\"README.md\">README.md</a>。",
     pageTitle: "AGC Wordle — 运营页面",
   },
@@ -219,17 +223,12 @@ function randomSalt() {
 }
 
 /* ---------- wordlist ---------- */
-async function loadWordlist() {
-  try {
-    const res = await fetch("wordlist.json");
-    const j = await res.json();
-    if (Array.isArray(j) && j.length) state.wordlist = j;
-  } catch (e) { /* keep fallback */ }
-  if (!state.wordlist.length) {
-    // Fallback: a small embedded subset so the picker never breaks.
-    // Mixed lengths 4–8, like the real 200-word list.
-    state.wordlist = ["NODE", "AGENT", "TOKEN", "BLOCK", "CHAIN", "STAKE", "WALLET", "ORACLE", "NETWORK", "CONTRACT"];
-  }
+// v2: the full wordlist is PRIVATE (worker/wordlist-private.json, never
+// published) so the site cannot fetch it. The operator picks words from
+// that file and pastes them here; the random button below just suggests
+// from a small built-in pool of common words.
+function loadWordlist() {
+  state.wordlist = ["NODE", "AGENT", "TOKEN", "BLOCK", "CHAIN", "STAKE", "WALLET", "ORACLE", "NETWORK", "CONTRACT"];
 }
 function pickWord() {
   return state.wordlist[Math.floor(Math.random() * state.wordlist.length)];
@@ -261,7 +260,7 @@ function buildRows() {
     ch += '<div class="card"><h3>' + (currentLang === "vi" ? "Vòng " : "Round ") + (i + 1) + '</h3>' +
       '<label for="commit-word-' + i + '">' + (currentLang === "vi" ? "Từ (4–8 chữ cái)" : "Word (4–8 letters)") + "</label>" +
       '<div class="guess-row"><input type="text" id="commit-word-' + i + '" maxlength="8" autocomplete="off" spellcheck="false" placeholder="AGENT">' +
-      '<button type="button" class="secondary pick-word" data-round="' + i + '">' + (currentLang === "vi" ? "Chọn ngẫu nhiên từ wordlist" : "Pick random from wordlist") + "</button></div>" +
+      '<button type="button" class="secondary pick-word" data-round="' + i + '">' + (currentLang === "vi" ? "Chọn ngẫu nhiên" : "Pick random") + "</button></div>" +
       '<p class="small" id="commit-len-' + i + '"></p>' +
       '<label for="commit-salt-' + i + '">' + (currentLang === "vi" ? "Salt (32 byte, hex 0x…)" : "Salt (32 bytes, 0x hex)") + "</label>" +
       '<div class="guess-row"><input type="text" id="commit-salt-' + i + '" autocomplete="off" spellcheck="false" placeholder="0x…">' +
@@ -393,7 +392,7 @@ async function refreshOwnerAndState() {
       : $("wallet-status").textContent);
     $("commit-send").disabled = !owner;
     $("reveal-send").disabled = !owner;
-    $("settle-send").disabled = !owner;
+    $("settle-send").disabled = !state.address; // settle is permissionless: any connected wallet can send it
   } catch (e) {
     $("owner-addr").textContent = currentLang === "vi" ? "Không đọc được (RPC lỗi)." : "Could not read (RPC error).";
   }
@@ -658,32 +657,42 @@ $("settle-load").addEventListener("click", async () => {
       if (firstCorrect >= 0) suggestions.push({ player, attempt: firstCorrect + 1, guesses: list });
       else if (onchain) { /* played but never correct — keep for display only */ }
     }
-    settleData = { day, roundIndex, word, suggestions, players: [...byPlayer.entries()] };
+    // v2: who actually gets paid is decided by on-chain registration
+    // (claimWin within 48h of reveal). Read each suggested winner's
+    // recorded weight — 0 means they never registered and get nothing.
+    const registered = [];
+    for (const sg of suggestions) {
+      let w = 0n;
+      try { w = await c.weights(day, roundIndex, sg.player); } catch (e) { w = 0n; }
+      registered.push({ ...sg, weight: w });
+    }
+    settleData = { day, roundIndex, word, suggestions, registered, players: [...byPlayer.entries()] };
     let html = "<p>" + esc(currentLang === "vi" ? "Đáp án: " : "Answer: ") + '<span class="word-chip">' + esc(word) + "</span> · " +
       esc(currentLang === "vi" ? "người đã đoán: " : "players: ") + byPlayer.size + " · " +
-      esc(currentLang === "vi" ? "gợi ý thắng: " : "suggested winners: ") + suggestions.length + "</p>";
+      esc(currentLang === "vi" ? "gợi ý thắng: " : "suggested winners: ") + suggestions.length + " · " +
+      esc(currentLang === "vi" ? "đã đăng ký: " : "registered: ") + registered.filter((r) => r.weight > 0n).length + "</p>";
     if (!byPlayer.size) {
-      html += '<p class="empty">' + esc(currentLang === "vi" ? "Không ai đoán vòng này — bấm “Gửi settle” với danh sách rỗng để rollover 90% pool." : "Nobody guessed this round — press “Send settle” with an empty list to roll over 90% of the pool.") + "</p>";
+      html += '<p class="empty">' + esc(currentLang === "vi" ? "Không ai đoán vòng này — bấm “Gửi settle”, 90% pool tự rollover sang ngày sau." : "Nobody guessed this round — press “Send settle”, 90% of the pool rolls over automatically.") + "</p>";
     } else {
-      html += "<table><thead><tr><th></th><th>" + esc(currentLang === "vi" ? "Người chơi" : "Player") + "</th><th>" +
+      html += "<table><thead><tr><th>" + esc(currentLang === "vi" ? "Người chơi" : "Player") + "</th><th>" +
         esc(currentLang === "vi" ? "Các lượt đoán" : "Guesses") + "</th><th>" +
         esc(currentLang === "vi" ? "Lượt đúng sớm nhất" : "Earliest correct") + "</th><th>" +
-        esc(currentLang === "vi" ? "Điểm (7 − lượt)" : "Weight (7 − attempt)") + "</th></tr></thead><tbody>";
+        esc(currentLang === "vi" ? "Đã đăng ký (điểm)" : "Registered (weight)") + "</th></tr></thead><tbody>";
       for (const [player, guesses] of byPlayer.entries()) {
         const s = suggestions.find((x) => x.player === player);
+        const reg = registered.find((x) => x.player === player);
         const list = s ? s.guesses : guesses.map((g) => g.word);
-        html += "<tr><td>" + (s ? '<input type="checkbox" class="settle-check" data-player="' + esc(player) + '" data-attempt="' + s.attempt + '" checked>' : "") + "</td>" +
-          '<td class="mono">' + esc(shortAddr(player)) + "</td><td>" + esc(list.join(", ")) + "</td><td>" +
-          (s ? String(s.attempt) : "—") + "</td><td>" + (s ? String(7 - s.attempt) : "—") + "</td></tr>";
+        html += '<tr><td class="mono">' + esc(shortAddr(player)) + "</td><td>" + esc(list.join(", ")) + "</td><td>" +
+          (s ? String(s.attempt) : "—") + "</td><td>" + (reg && reg.weight > 0n ? String(reg.weight) : (currentLang === "vi" ? "chưa — không được chia" : "no — gets nothing")) + "</td></tr>";
       }
       html += "</tbody></table>";
-      html += '<p class="small muted">' + esc(currentLang === "vi" ? "Đã tick sẵn những người đoán đúng ở lượt sớm nhất. Bỏ tick nếu bạn không đồng ý — chỉ những người được tick mới vào giao dịch settle." : "Players with an earliest correct guess are pre-ticked. Untick anyone you disagree with — only ticked players go into the settle transaction.") + "</p>";
+      html += '<p class="small muted">' + esc(currentLang === "vi" ? "Chỉ những người đã đăng ký (claimWin trong 48h sau reveal) mới được chia 90% pool theo điểm. Ai đoán đúng mà không đăng ký thì không được gì — settle vẫn chạy bình thường." : "Only players who registered (claimWin within 48h of the reveal) split 90% of the pool by weight. A correct guesser who never registered gets nothing — settle still completes.") + "</p>";
     }
     box.innerHTML = html;
-    $("settle-send").disabled = !isOwner();
+    $("settle-send").disabled = !state.address; // permissionless settle
     $("settle-status").textContent = currentLang === "vi"
-      ? "Đã tải xong. Kiểm tra danh sách rồi bấm gửi settle."
-      : "Loaded. Review the list, then send settle.";
+      ? "Đã tải xong. Hết 48h đăng ký thì bấm gửi settle (ai cũng gửi được)."
+      : "Loaded. After the 48h claim window, press send settle (anyone can send it).";
   } catch (e) {
     box.innerHTML = '<p class="empty">' + esc(currentLang === "vi" ? "Không tải được — RPC không trả lời. Thử lại." : "Could not load — the RPC did not answer. Retry.") + "</p>";
     $("settle-status").textContent = "Error: " + (e.message || e);
@@ -691,21 +700,15 @@ $("settle-load").addEventListener("click", async () => {
 });
 
 $("settle-send").addEventListener("click", async () => {
-  if (!settleData || !isOwner()) return;
-  const checked = [...document.querySelectorAll(".settle-check:checked")].map((el) => ({
-    player: el.dataset.player, attempt: parseInt(el.dataset.attempt, 10)
-  }));
+  if (!settleData || !state.address) return;
   const btn = $("settle-send");
   btn.disabled = true;
   try {
     const c = new ethers.Contract(state.contractAddr, CFG.ABI, state.signer);
-    const tx = await c.settle(
-      settleData.day, settleData.roundIndex,
-      checked.map((x) => x.player),
-      checked.map((x) => x.attempt)
-    );
-    $("settle-status").textContent = (currentLang === "vi" ? "Đã gửi settle (" : "Settle sent (") + checked.length +
-      (currentLang === "vi" ? " người thắng), đang chờ: " : " winners), waiting: ") + tx.hash;
+    // v2: permissionless settle(day, roundIndex) — no winner list. Only
+    // players who registered via claimWin within 48h of the reveal are paid.
+    const tx = await c.settle(settleData.day, settleData.roundIndex);
+    $("settle-status").textContent = (currentLang === "vi" ? "Đã gửi settle, đang chờ: " : "Settle sent, waiting: ") + tx.hash;
     const rec = await tx.wait();
     $("settle-status").textContent = rec.status === 1n || rec.status === 1
       ? (currentLang === "vi" ? "Settle xong ✓ — " : "Settled ✓ — ") + tx.hash
