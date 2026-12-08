@@ -56,6 +56,7 @@ const I18N = {
     boardIntro: "100 points for each invited friend who made their first guess (the inviter also gets 500 AGC). Points are ranking-only — not money, not redeemable.",
     pastTitle: "Rounds with revealed answers",
     rulesTitle: "Rules",
+    operatorNoPlay: "Operator wallets (which hold the answers) do not play this game.",
     rule1: "<b>3 rounds a day</b> (UTC; day = days since 1970-01-01). Each round has one secret word, 4–8 letters long — the grid shows that round's length.",
     rule2: "<b>Only Binance Agent ID (.ai) holders</b> can guess.",
     rule3: "<b>10,000 AGC per guess</b> — max 6 guesses per round, per wallet. Approve AGC to the contract first (check the exact amount in your wallet before confirming).",
@@ -63,16 +64,16 @@ const I18N = {
     rule5: "<b>Pool split:</b> winners share 90% of the round pool, weighted by attempt (correct on attempt 1 = 6 points, attempt 2 = 5 … attempt 6 = 1). 5% is burned, the remaining 5% goes to operations (minus referral rewards already paid).",
     rule6: "<b>No winner:</b> the 90% winners' share rolls into the same round tomorrow (rollover).",
     rule7: "<b>Referrals:</b> when your invitee makes their first-ever guess, you get 500 AGC + 100 leaderboard points. Only the first guess of each person, once.",
-    rule8: "<b>Anti-cheat:</b> the secret word is committed (hashed) before play and revealed after the day ends. If a round is still unrevealed 24h after its day ends, guessers can refund 10,000 AGC per guess.",
-    rule9: "<b>Claim:</b> after a round is settled, winners press Claim in the “Claim” tab. Once per round.",
+    rule8: "<b>Anti-cheat:</b> the secret word is committed (hashed) before play and revealed after the day ends. If a round is still unrevealed 24h after its day ends, guessers can refund a pro-rata share of the remaining pool (up to 10,000 AGC per guess — referral rewards already paid out reduce the pool).",
+    rule9: "<b>Claim:</b> after a round is revealed, winners have 48 hours to register their win in the “Claim” tab (one gas transaction, with their earliest correct attempt). After the 48h window anyone can settle the round; registered winners then press Claim. A winner who never registers gets nothing.",
     rule10: "<b>Leaderboard points are not money</b> — ranking only, not convertible to AGC or BNB.",
     feeTitle: "Fees to know",
     fee1: "Each guess: 10,000 AGC + BNB gas (first guess ~190k gas, later guesses ~85k gas — local measurements, see contracts/GAS-REPORT.md).",
     fee2: "Approve AGC: one BNB gas transaction, only when your allowance is too low.",
-    fee3: "Claim / refund: one BNB gas transaction per round.",
+    fee3: "Register win / claim / refund: one BNB gas transaction each, per round.",
     riskNote: "Not financial advice. AGC put into a pool only comes back by winning the round or by refund when a round misses its reveal deadline.",
     claimTitle: "Claim / Refund",
-    claimIntro: "Connect a wallet to see what you can claim: winnings from settled rounds, or refunds from rounds past their reveal deadline.",
+    claimIntro: "Connect a wallet to see what you can claim: register wins from revealed rounds, winnings from settled rounds, or refunds from rounds past their reveal deadline.",
     hintLabel: "Hint",
     topicDefi: "DeFi", topicTrading: "Trading", topicBlockchain: "Blockchain", topicAi: "AI & Agents",
     topicWallet: "Wallet & Account", topicSecurity: "Security", topicMarket: "Market", topicGeneral: "General Web3",
@@ -110,11 +111,19 @@ const I18N = {
     claimWinTitle: "Win — Day {d} · Round {n}",
     claimableLabel: "Claimable: ", claimBtn: "Claim ",
     refundTitle: "Refund — Day {d} · Round {n}",
-    refundDesc: "Round missed its reveal deadline. Refund: ",
+    refundDesc: "Round missed its reveal deadline. Pro-rata refund: ",
     refundUnit: "guesses", refundBtn: "Refund ",
     noClaims: "Nothing to claim in the last 3 days.",
     claimSent: "Claim sent, waiting: ", claimedOk: "Claimed ✓ — ",
     claimFailed: "Claim failed on-chain.",
+    registerWinTitle: "Register win — Day {d} · Round {n}",
+    registerWinDesc: "You guessed the word on attempt {a} (weight {w}). Register within 48h after the reveal — after that, unregistered winners get nothing.",
+    registerBtn: "Register win",
+    registerSent: "Register sent, waiting: ",
+    registeredOk: "Win registered ✓ — ",
+    registerFailed: "Register failed on-chain.",
+    registeredNote: "Win registered ✓ — weight {w}. Wait for settlement, then claim.",
+    registerClosedNote: "Claim window closed — you did not register, so no winnings for this round.",
     cancelledWallet: "Cancelled in the wallet.",
     refundSent: "Refund sent, waiting: ", refundedOk: "Refunded ✓ — ",
     refundFailed: "Refund failed on-chain.",
@@ -143,6 +152,7 @@ const I18N = {
     boardIntro: "100 điểm cho mỗi người bạn mời mà đã đoán lượt đầu tiên (có trả 500 AGC cho người mời). Điểm chỉ để xếp hạng — không phải tiền, không đổi ra tiền được.",
     pastTitle: "Các vòng đã công bố đáp án",
     rulesTitle: "Luật chơi",
+    operatorNoPlay: "Ví của operator (người giữ đáp án) không chơi game này.",
     rule1: "<b>3 vòng mỗi ngày</b> (giờ UTC, ngày = số ngày từ 1970-01-01). Mỗi vòng có 1 từ bí mật dài 4–8 chữ cái — lưới hiển thị đúng độ dài của vòng đó.",
     rule2: "<b>Chỉ người có Binance Agent ID (.ai)</b> mới đoán được.",
     rule3: "<b>10.000 AGC mỗi lượt đoán</b> — tối đa 6 lượt mỗi vòng, mỗi ví. Phải approve AGC cho hợp đồng trước (xem đúng số tiền trong ví trước khi bấm).",
@@ -150,16 +160,16 @@ const I18N = {
     rule5: "<b>Chia pool:</b> người thắng chia 90% pool của vòng, theo số lượt đoán (đoán đúng lượt 1 được 6 điểm, lượt 2 được 5 điểm … lượt 6 được 1 điểm). 5% bị đốt, 5% còn lại cho vận hành (đã trừ thưởng mời bạn bè).",
     rule6: "<b>Không ai thắng:</b> 90% phần thắng chuyển sang cùng vòng đó ngày hôm sau (rollover).",
     rule7: "<b>Mời bạn bè:</b> người bạn mời đoán lượt đầu tiên, bạn nhận 500 AGC + 100 điểm xếp hạng. Chỉ tính lượt đầu tiên của mỗi người, một lần duy nhất.",
-    rule8: "<b>Chống gian lận:</b> từ bí mật được commit (hash) trước khi chơi, công bố sau khi hết ngày. Nếu sau 24h từ lúc hết ngày mà chưa công bố đáp án, người đã đoán được hoàn lại 10.000 AGC mỗi lượt.",
-    rule9: "<b>Nhận thưởng:</b> vòng đã settle xong thì người thắng bấm Claim trong tab “Nhận thưởng”. Mỗi vòng chỉ nhận 1 lần.",
+    rule8: "<b>Chống gian lận:</b> từ bí mật được commit (hash) trước khi chơi, công bố sau khi hết ngày. Nếu sau 24h từ lúc hết ngày mà chưa công bố đáp án, người đã đoán được hoàn lại theo tỷ lệ phần pool còn lại (tối đa 10.000 AGC mỗi lượt — thưởng mời bạn bè đã trả sẽ trừ vào pool).",
+    rule9: "<b>Nhận thưởng:</b> sau khi vòng công bố đáp án, người thắng có 48 giờ để đăng ký thắng trong tab “Nhận thưởng” (1 giao dịch gas, ghi lại lượt đoán đúng sớm nhất của bạn). Hết 48 giờ, ai cũng có thể settle vòng đó; người đã đăng ký mới bấm Claim được. Ai không đăng ký thì không được nhận gì.",
     rule10: "<b>Điểm xếp hạng không phải tiền</b> — chỉ để xếp hạng, không đổi ra AGC hay BNB được.",
     feeTitle: "Phí cần biết",
     fee1: "Mỗi lượt đoán: 10.000 AGC + phí gas BNB (lượt đầu ~190k gas, các lượt sau ~85k gas — số đo ở local, xem contracts/GAS-REPORT.md).",
     fee2: "Approve AGC: 1 giao dịch gas BNB, chỉ làm khi allowance chưa đủ.",
-    fee3: "Claim / refund: 1 giao dịch gas BNB mỗi vòng.",
+    fee3: "Đăng ký thắng / claim / refund: mỗi cái 1 giao dịch gas BNB, mỗi vòng.",
     riskNote: "Không phải lời khuyên tài chính. AGC đã bỏ vào pool thì chỉ lấy lại bằng cách thắng vòng hoặc refund khi vòng không được công bố đáp án đúng hạn.",
     claimTitle: "Nhận thưởng / Hoàn tiền",
-    claimIntro: "Kết nối ví để xem các khoản có thể nhận: tiền thắng ở các vòng đã settle, hoặc hoàn tiền ở các vòng quá hạn chưa công bố đáp án.",
+    claimIntro: "Kết nối ví để xem các khoản có thể nhận: đăng ký thắng ở các vòng đã công bố đáp án, tiền thắng ở các vòng đã settle, hoặc hoàn tiền ở các vòng quá hạn chưa công bố đáp án.",
     hintLabel: "Gợi ý",
     topicDefi: "DeFi", topicTrading: "Giao dịch", topicBlockchain: "Blockchain", topicAi: "AI & Agent",
     topicWallet: "Ví & Tài khoản", topicSecurity: "Bảo mật", topicMarket: "Thị trường", topicGeneral: "Web3 chung",
@@ -197,11 +207,19 @@ const I18N = {
     claimWinTitle: "Thắng — Ngày {d} · Vòng {n}",
     claimableLabel: "Được nhận: ", claimBtn: "Claim ",
     refundTitle: "Hoàn tiền — Ngày {d} · Vòng {n}",
-    refundDesc: "Vòng quá hạn chưa công bố đáp án. Hoàn lại: ",
+    refundDesc: "Vòng này quá hạn chưa công bố đáp án. Hoàn lại theo tỷ lệ: ",
     refundUnit: "lượt", refundBtn: "Refund ",
     noClaims: "Không có khoản nào để nhận trong 3 ngày gần đây.",
     claimSent: "Đã gửi claim, đang chờ: ", claimedOk: "Đã nhận xong ✓ — ",
     claimFailed: "Claim thất bại trên chain.",
+    registerWinTitle: "Đăng ký thắng — Ngày {d} · Vòng {n}",
+    registerWinDesc: "Bạn đoán đúng từ ở lượt {a} (điểm {w}). Đăng ký trong 48h sau khi công bố đáp án — quá hạn mà chưa đăng ký thì không được nhận gì.",
+    registerBtn: "Đăng ký thắng",
+    registerSent: "Đã gửi đăng ký, đang chờ: ",
+    registeredOk: "Đã đăng ký thắng ✓ — ",
+    registerFailed: "Đăng ký thất bại trên chain.",
+    registeredNote: "Đã đăng ký thắng ✓ — điểm {w}. Chờ settle xong rồi claim.",
+    registerClosedNote: "Đã hết 48h đăng ký — bạn không đăng ký nên vòng này không được nhận gì.",
     cancelledWallet: "Bạn đã hủy trong ví.",
     refundSent: "Đã gửi refund, đang chờ: ", refundedOk: "Đã hoàn tiền xong ✓ — ",
     refundFailed: "Refund thất bại trên chain.",
@@ -230,6 +248,7 @@ const I18N = {
     boardIntro: "每邀请一位完成首次猜测的好友得 100 分（邀请人还可获得 500 AGC）。积分仅用于排名 — 不是钱，不能兑换。",
     pastTitle: "已公布答案的轮次",
     rulesTitle: "规则",
+    operatorNoPlay: "运营方钱包（持有答案者）不参与本游戏。",
     rule1: "<b>每天 3 轮</b>（UTC 时间，日期 = 自 1970-01-01 以来的天数）。每轮有一个 4–8 个字母的秘密单词 — 网格会显示该轮的长度。",
     rule2: "<b>仅限币安 Agent ID（.ai）持有者</b>参与猜测。",
     rule3: "<b>每次猜测 10,000 AGC</b> — 每轮每个钱包最多 6 次。需先授权 AGC 给合约（确认前请在钱包中核对确切金额）。",
@@ -237,16 +256,16 @@ const I18N = {
     rule5: "<b>奖池分配：</b>获胜者按猜中次数瓜分该轮奖池的 90%（第 1 次猜中得 6 分，第 2 次 5 分……第 6 次 1 分）。5% 被销毁，剩余 5% 用于运营（已扣除邀请奖励）。",
     rule6: "<b>无人获胜：</b>90% 获胜者份额将滚入次日同一轮。",
     rule7: "<b>邀请：</b>当你邀请的好友完成首次猜测，你可获得 500 AGC + 100 排行榜积分。每人仅限首次猜测一次。",
-    rule8: "<b>防作弊：</b>秘密单词在开始前已提交哈希（commit），当天结束后才公布。若某轮在当天结束后 24 小时内仍未公布答案，已猜测者可按每次猜测退回 10,000 AGC。",
-    rule9: "<b>领取奖励：</b>轮次结算后，获胜者在“领取奖励”标签页中点击 Claim。每轮仅可领取一次。",
+    rule8: "<b>防作弊：</b>秘密单词在开始前已提交哈希（commit），当天结束后才公布。若某轮在当天结束后 24 小时内仍未公布答案，已猜测者可按剩余奖池比例退款（每次猜测最多 10,000 AGC — 已支付的邀请奖励会减少奖池）。",
+    rule9: "<b>领取奖励：</b>轮次公布答案后，获胜者有 48 小时在“领取奖励”标签页中登记获胜（一次 gas 交易，记录你最早猜中的次数）。48 小时后任何人都可以结算该轮；已登记的获胜者再点击 Claim。未登记的获胜者将一无所获。",
     rule10: "<b>排行榜积分不是钱</b> — 仅用于排名，不能兑换 AGC 或 BNB。",
     feeTitle: "需要了解的费用",
     fee1: "每次猜测：10,000 AGC + BNB gas（首次猜测约 190k gas，之后约 85k gas — 本地实测数据，见 contracts/GAS-REPORT.md）。",
     fee2: "授权 AGC：一次 BNB gas 交易，仅在授权额度不足时需要。",
-    fee3: "领取 / 退款：每轮一次 BNB gas 交易。",
+    fee3: "登记获胜 / 领取 / 退款：每项每轮一次 BNB gas 交易。",
     riskNote: "不是财务建议。投入奖池的 AGC 只有获胜或在轮次错过公布截止时间后退款才能拿回。",
     claimTitle: "领取奖励 / 退款",
-    claimIntro: "连接钱包以查看可领取的奖励：已结算轮次的奖金，或已过公布截止时间的轮次的退款。",
+    claimIntro: "连接钱包以查看可领取的奖励：登记已公布轮次的获胜、已结算轮次的奖金，或已过公布截止时间的轮次的退款。",
     hintLabel: "提示",
     topicDefi: "DeFi", topicTrading: "交易", topicBlockchain: "区块链", topicAi: "AI 与智能体",
     topicWallet: "钱包与账户", topicSecurity: "安全", topicMarket: "市场", topicGeneral: "Web3 通用",
@@ -284,11 +303,19 @@ const I18N = {
     claimWinTitle: "获胜 — 第 {d} 天 · 第 {n} 轮",
     claimableLabel: "可领取：", claimBtn: "领取 ",
     refundTitle: "退款 — 第 {d} 天 · 第 {n} 轮",
-    refundDesc: "本轮已过公布截止时间。退款：",
+    refundDesc: "本轮已过公布截止时间。按比例退款：",
     refundUnit: "次", refundBtn: "退款 ",
     noClaims: "最近 3 天内没有可领取的奖励。",
     claimSent: "领取已发送，等待确认：", claimedOk: "领取完成 ✓ — ",
     claimFailed: "链上领取失败。",
+    registerWinTitle: "登记获胜 — 第 {d} 天 · 第 {n} 轮",
+    registerWinDesc: "你在第 {a} 次猜中了单词（权重 {w}）。请在公布答案后 48 小时内登记 — 过期未登记的获胜者将一无所获。",
+    registerBtn: "登记获胜",
+    registerSent: "登记已发送，等待确认：",
+    registeredOk: "获胜登记完成 ✓ — ",
+    registerFailed: "链上登记失败。",
+    registeredNote: "获胜已登记 ✓ — 权重 {w}。等待结算后领取。",
+    registerClosedNote: "登记窗口已关闭 — 你未登记，因此本轮无法获得奖励。",
     cancelledWallet: "已在钱包中取消。",
     refundSent: "退款已发送，等待确认：", refundedOk: "退款完成 ✓ — ",
     refundFailed: "链上退款失败。",
@@ -819,7 +846,7 @@ function setGuessStatus(roundIndex, msg, isError) {
 }
 
 /* ---------- feedback worker ---------- */
-// WODL-style topic hint: GET /hint?day=&roundIndex= -> { topic }.
+// Topic hint: GET /hint?day=&roundIndex= -> { topic }.
 // Returns only the topic key (never the word); null when the round has no
 // hint yet (not committed) or the worker is unreachable.
 async function fetchHint(day, roundIndex) {
@@ -828,10 +855,24 @@ async function fetchHint(day, roundIndex) {
   if (r.ok && r.json && typeof r.json.topic === "string") return r.json.topic;
   return null;
 }
-async function fetchFeedback(day, roundIndex, word, wordLength) {
+// The worker only returns colours for a guess that exists on-chain: the
+// player signs `AGC Wordle feedback: day=<day> round=<roundIndex>
+// guess=<guess> txHash=<txHash>` (EIP-191 personal_sign) and the worker
+// checks the tx receipt for a matching GuessMade log from the signer.
+// Signing is free (no gas); if the player rejects it, feedback is skipped
+// and the guess stays recorded on-chain.
+async function fetchFeedback(day, roundIndex, word, wordLength, txHash) {
   if (!CFG.WORKER_BASE_URL) return { ok: false, down: true, reason: "no-worker" };
+  if (!state.signer || !txHash) return { ok: false, down: true, reason: "no-signer" };
+  let signature;
+  try {
+    signature = await state.signer.signMessage(
+      "AGC Wordle feedback: day=" + day + " round=" + roundIndex + " guess=" + word + " txHash=" + txHash);
+  } catch (e) {
+    return { ok: false, down: true, reason: "sign-rejected" };
+  }
   const r = await fetchJson(CFG.WORKER_BASE_URL.replace(/\/$/, "") + "/feedback",
-    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ day, roundIndex, guess: word }) }, 15000);
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ day, roundIndex, guess: word, txHash, signature }) }, 15000);
   if (r.ok && r.json && Array.isArray(r.json.colors) && r.json.colors.length === wordLength) return { ok: true, colors: r.json.colors };
   return { ok: false, down: true, reason: "worker-" + (r.status || "network") };
 }
@@ -883,7 +924,7 @@ async function submitGuess(roundIndex) {
     const rec = await tx.wait();
     if (rec.status !== 1n && rec.status !== 1) throw new Error(currentLang === "vi" ? "Lượt đoán thất bại trên chain." : "Guess failed on-chain.");
     // Feedback (never blocks the guess result).
-    const fb = await fetchFeedback(day, roundIndex, word, wordLength);
+    const fb = await fetchFeedback(day, roundIndex, word, wordLength, tx.hash);
     const entry = { word, colors: fb.ok ? fb.colors : null, tx: tx.hash };
     if (!state.localGuesses[day]) state.localGuesses[day] = {};
     if (!state.localGuesses[day][roundIndex]) state.localGuesses[day][roundIndex] = [];
@@ -892,7 +933,7 @@ async function submitGuess(roundIndex) {
     if (fb.ok) {
       const won = fb.colors.every((c) => c === "green");
       setGuessStatus(roundIndex, won
-        ? (currentLang === "vi" ? "Đúng rồi! Bạn thắng vòng này — chờ settle rồi vào tab Nhận thưởng." : "Correct! You won this round — wait for settlement, then check the Claim tab.")
+        ? (currentLang === "vi" ? "Đúng rồi! Bạn thắng vòng này — sau khi công bố đáp án, vào tab Nhận thưởng đăng ký thắng trong 48h, rồi chờ settle và claim." : "Correct! You won this round — after the reveal, register your win in the Claim tab within 48h, then wait for settlement and claim.")
         : (currentLang === "vi" ? "Đã ghi nhận lượt đoán. Màu: " : "Guess recorded. Colours: ") + fb.colors.join(", "));
     } else {
       setGuessStatus(roundIndex, currentLang === "vi"
@@ -1019,13 +1060,50 @@ async function loadClaimList() {
         const refunded = await c.refunded(d, i, state.address);
         const refundDeadline = (d + 1) * 86400 + 86400;
         const refundable = !revealed && used > 0n && !refunded && now > refundDeadline;
+        // v2 claim window: revealed but not settled — winners must register
+        // their earliest correct attempt within 48h of the reveal, or they
+        // get nothing. Registration is read from on-chain state only.
+        if (revealed && !settled && used > 0n) {
+          const revealedAt = Number(await c.getRevealedAt(d, i));
+          const claimWindow = Number(await c.CLAIM_WINDOW());
+          const myGuesses = await c.getGuesses(d, i, state.address);
+          const answer = ethers.toUtf8String(raw[2]);
+          let firstCorrect = -1;
+          for (let gi = 0; gi < myGuesses.length; gi++) {
+            if (ethers.toUtf8String(myGuesses[gi]) === answer) { firstCorrect = gi; break; }
+          }
+          if (firstCorrect >= 0) {
+            const attempt = firstCorrect + 1;
+            const weight = Number(await c.weights(d, i, state.address));
+            if (weight > 0n) {
+              html += '<div class="card"><h3>' + esc(tr("registerWinTitle").replace("{d}", String(d)).replace("{n}", String(i + 1))) +
+                '</h3><p>' + esc(tr("registeredNote").replace("{w}", String(weight))) + "</p></div>";
+            } else if (now < revealedAt + claimWindow) {
+              html += '<div class="card"><h3>' + esc(tr("registerWinTitle").replace("{d}", String(d)).replace("{n}", String(i + 1))) +
+                '</h3><p>' + esc(tr("registerWinDesc").replace("{a}", String(attempt)).replace("{w}", String(7 - attempt))) + "</p>" +
+                '<button type="button" data-register="' + d + ":" + i + ":" + attempt + '">' + esc(tr("registerBtn")) + "</button></div>";
+            } else {
+              html += '<div class="card"><h3>' + esc(tr("registerWinTitle").replace("{d}", String(d)).replace("{n}", String(i + 1))) +
+                '</h3><p>' + esc(tr("registerClosedNote")) + "</p></div>";
+            }
+          }
+        }
         if (claimable > 0n && !claimed) {
           html += '<div class="card"><h3>' + esc(tr("claimWinTitle").replace("{d}", String(d)).replace("{n}", String(i + 1))) +
             '</h3><p>' + esc(tr("claimableLabel")) + "<b>" + esc(fmtAgc(claimable)) + " AGC</b></p>" +
             '<button type="button" data-claim="' + d + ":" + i + '">' + esc(tr("claimBtn")) + esc(fmtAgc(claimable)) + ' AGC</button></div>';
         }
         if (refundable) {
-          const amount = 10000n * used;
+          // v2 refund is pro-rata from the actually-solvent pool: referrals
+          // (500 AGC each) were already paid out of the contract balance.
+          const pool = raw[4];
+          const guessCount = raw[8];
+          const referralPaid = await c.referralPaidThisRound(d, i);
+          const refundedCount = await c.refundedGuesses(d, i);
+          const remaining = guessCount - refundedCount;
+          const available = pool > referralPaid ? pool - referralPaid : 0n;
+          const perGuess = remaining === 0n ? 0n : available / remaining;
+          const amount = used * perGuess;
           html += '<div class="card"><h3>' + esc(tr("refundTitle").replace("{d}", String(d)).replace("{n}", String(i + 1))) +
             '</h3><p>' + esc(tr("refundDesc")) + "<b>" + esc(fmtAgc(amount)) + " AGC</b> (" + String(used) + " " + esc(tr("refundUnit")) + ")</p>" +
             '<button type="button" class="secondary" data-refund="' + d + ":" + i + '">' + esc(tr("refundBtn")) + esc(fmtAgc(amount)) + ' AGC</button></div>';
@@ -1038,6 +1116,7 @@ async function loadClaimList() {
     }
     box.innerHTML = html || '<p class="empty">' + esc(tr("noClaims")) + "</p>";
     box.querySelectorAll("[data-claim]").forEach((b) => b.addEventListener("click", () => doClaim(b.dataset.claim)));
+    box.querySelectorAll("[data-register]").forEach((b) => b.addEventListener("click", () => doRegister(b.dataset.register)));
     box.querySelectorAll("[data-refund]").forEach((b) => b.addEventListener("click", () => doRefund(b.dataset.refund)));
   } catch (e) {
     box.innerHTML = '<p class="empty">' + esc(tr("loadError")) + "</p>";
@@ -1055,6 +1134,24 @@ async function doClaim(key) {
     $("claim-status").textContent = rec.status === 1n || rec.status === 1
       ? tr("claimedOk") + tx.hash
       : tr("claimFailed");
+    loadClaimList();
+  } catch (e) {
+    $("claim-status").textContent = (e && e.code === 4001)
+      ? tr("cancelledWallet")
+      : tr("errorPrefix") + shortErr(e);
+  }
+}
+
+async function doRegister(key) {
+  const [d, i, attempt] = key.split(":").map(Number);
+  try {
+    const signerContract = new ethers.Contract(state.contractAddr, CFG.ABI, state.signer);
+    const tx = await signerContract.claimWin(d, i, attempt);
+    $("claim-status").textContent = tr("registerSent") + tx.hash;
+    const rec = await tx.wait();
+    $("claim-status").textContent = rec.status === 1n || rec.status === 1
+      ? tr("registeredOk") + tx.hash
+      : tr("registerFailed");
     loadClaimList();
   } catch (e) {
     $("claim-status").textContent = (e && e.code === 4001)
