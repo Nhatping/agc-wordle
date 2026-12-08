@@ -19,7 +19,7 @@ toggle. Plain HTML/JS + ethers v6 from the jsDelivr CDN.
 | `operator.html` / `operator.js` | Owner page: commit / reveal / settle (1 tx each) + day state + refund watch |
 | `config.js` | All addresses + worker URL + ABI (full AGCWordle ABI, copied verbatim from `contracts/AGCWordle.abi.json`, 65 entries) |
 | `style.css` | Black/gold theme + Wordle grid |
-| `wordlist.json` | Copy of `../wordlist.json` (200 words, 40 per length 4–8) — the operator picker fetches it from the site root |
+| _(no wordlist)_ | v2: the wordlist is PRIVATE (`worker/wordlist-private.json`, 3,242 words, never published). The site serves no wordlist; the operator picks words from that file. |
 
 ## Preview locally
 
@@ -40,7 +40,7 @@ it PUTs each site file to a GitHub repo via the Contents API, then enables
 Pages (`POST /repos/{owner}/{repo}/pages`, branch `main`, path `/`). Do the
 same for this site: create a repo (e.g. `agc-wordle`), upload
 `index.html`, `app.js`, `style.css`, `config.js`, `operator.html`,
-`operator.js`, `wordlist.json`, `README.md`, enable Pages. The deploy page
+`operator.js`, `README.md`, enable Pages. The deploy page
 (`../deploy-page/`) is a separate small page — keep it in its own repo or
 publish it from a subfolder only after the contract is deployed; it is not
 needed for players.
@@ -86,22 +86,31 @@ constructor arguments** — AGC and the registry are hardcoded constants in
 - Leaderboard reads `ReferralRewarded` events via `eth_getLogs` in 1,000-block
   chunks (public RPCs reject big scans). It shows a clear loading/failed +
   retry state, never a fake empty board. Points are ranking-only, never money.
-- Claim tab checks `claimable()` for the last 3 days and `refund()` for
-  rounds past the 24h reveal deadline.
+ - Claim tab checks `claimable()` for the last 3 days and `refund()` for
+  rounds past the 24h reveal deadline. For revealed-but-unsettled rounds it
+  also shows the v2 claim-window registration: winners call `claimWin(day,
+  roundIndex, attempt)` within 48h of the reveal (weight = 7 − attempt);
+  refunds are pro-rata `(pool − referralPaid) / remaining guesses`.
 
 ## Operator routine (see operator.html)
 
-1. Morning: pick 3 words (picker reads `wordlist.json`, shows each word's
-   length) + 3 random salts →
+1. Morning: pick 3 words from the PRIVATE list file
+   `worker/wordlist-private.json` (3,242 words, never published — the site
+   serves no wordlist; the page shows each word's length) + 3 random salts →
    page computes `keccak256(abi.encodePacked(bytes word, bytes32 salt))`
    per round → one `commitRounds()` tx with the `wordLengths` array. Save the 3 word/salt pairs into
    the worker secrets immediately.
 2. End of day (after UTC midnight): re-enter word+salt → page recomputes
    each commit and checks it against the on-chain commit → one
    `revealRounds()` tx.
-3. Settle each revealed round: page scans `GuessMade`, suggests winners
-   (earliest correct attempt), operator ticks to confirm → one `settle()`
-   tx per round. Empty winners = rollover settle with an empty list.
+3. Winners register themselves: within 48h of the reveal each winner calls
+   `claimWin(day, roundIndex, attempt)` from the game page Claim tab (one gas
+   tx). After the 48h window, ANYONE sends one permissionless `settle(day,
+   roundIndex)` tx per round (no winner list — the operator page shows who
+   registered and their weight, for checking only). No registered winners =
+   90% rolls to the next day automatically. A winner who never registers gets
+   nothing. Never-revealed rounds: after the refund deadline anyone can call
+   `sweepRollover(day, roundIndex)` to move the stuck rollover forward.
 
 **Commit formula (one canonical formula everywhere):** the contract, this
 operator page, and the worker's `GET /commit` all compute
@@ -114,20 +123,22 @@ before trusting the worker's feedback for a round.
 ## What was verified
 
 - `node --check` passes on `app.js`, `operator.js`, `config.js`.
-- Variable-length words (4–8 letters), synced 2026-12-04: ABI in
+- Variable-length words (4–8 letters), v2 synced 2026-12-08: ABI in
   `config.js` and `../deploy-page/deploy.js` is byte-identical to
-  `contracts/AGCWordle.abi.json` (65 entries); bytecode in `deploy.js` is
-  byte-identical to `contracts/build/AGCWordle.json` (19,882 chars incl.
-  `0x`); `getRound` indices updated everywhere (wordLength at 3,
-  pool/rollover/weights/settled/guessCount at 4–8); `site/wordlist.json`
-  untouched, still 200 words (40 per length 4–8), identical to
-  `../wordlist.json`.
+  `contracts/AGCWordle.abi.json` (78 entries); bytecode in `deploy.js` is
+  byte-identical to `contracts/build/AGCWordle.json` (21,966 chars incl.
+  `0x`); `getRound` indices (wordLength at 3,
+  pool/rollover/weights/settled/guessCount at 4–8) unchanged in v2;
+  `site/wordlist.json` DELETED in v2 (wordlist is private now:
+  `worker/wordlist-private.json`, 3,242 words, ≥400 per length 4–8).
 - Every contract function the JS calls exists in `AGCWordle.abi.json`:
   `currentDay`, `roundsPerDay`, `getRound`, `poolOf`, `getGuesses`,
   `guessesUsed`, `claimable`, `claimed`, `refunded`, `referralCount`,
-  `guess`, `claim`, `refund`, `owner`, `commitRounds`, `revealRounds`,
-  `settle`, `GUESS_COST` — plus ERC-20 `balanceOf`/`allowance`/`approve`
-  and ERC-721 `balanceOf` on the AGC token / Agent ID registry.
+  `guess`, `claim`, `claimWin`, `refund`, `owner`, `commitRounds`, `revealRounds`,
+  `settle`, `sweepRollover`, `getRevealedAt`, `weights`, `referralPaidThisRound`,
+  `refundedGuesses`, `registeredWinners`, `CLAIM_WINDOW`, `GUESS_COST` — plus
+  ERC-20 `balanceOf`/`allowance`/`approve` and ERC-721 `balanceOf` on the
+  AGC token / Agent ID registry.
 - No file references a live contract address: both contract slots in
   `config.js` are `""` until deploy.
 - Live wallet-connect flow was NOT verified here — it needs a real browser
