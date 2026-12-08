@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AGC Wordle — Trang operator</title>
-<meta name="description" content="Trang operator AGC Wordle: commit từ, reveal, settle — chỉ owner của hợp đồng.">
+<meta name="description" content="Trang operator AGC Wordle: commit từ, reveal — chỉ owner của hợp đồng. Settle thì ai cũng gọi được sau 48h.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
 <header class="app-header">
   <div class="lang-switch"><button id="lang-toggle" type="button">English</button></div>
   <h1>AGC WORDLE <span class="dot">— OPERATOR</span></h1>
-  <p data-i18n="tagline">Chỉ owner của hợp đồng mới commit / reveal / settle được. Mọi giao dịch đều cần xác nhận trong ví.</p>
+  <p data-i18n="tagline">Chỉ owner của hợp đồng mới commit / reveal được. Settle thì ai cũng gọi được sau 48h kể từ lúc reveal. Mọi giao dịch đều cần xác nhận trong ví.</p>
   <div class="pill-row">
     <span class="pill accent">OWNER ONLY</span>
     <span class="pill">COMMIT → REVEAL → SETTLE</span>
@@ -43,7 +43,7 @@
     </dl>
     <div class="notice danger" id="not-owner-note" hidden>
       <strong data-i18n="notOwnerTitle">Ví này không phải owner.</strong>
-      <span data-i18n="notOwnerText">Trang này chỉ xem được trạng thái ngày — các nút commit / reveal / settle đã bị khóa.</span>
+      <span data-i18n="notOwnerText">Trang này chỉ xem được trạng thái ngày — các nút commit / reveal đã bị khóa. Nút settle thì ai cũng bấm được.</span>
     </div>
     <div class="notice" id="deploy-note" hidden>
       <strong data-i18n="notDeployedTitle">Hợp đồng chưa deploy.</strong>
@@ -59,7 +59,7 @@
   <!-- ============ COMMIT ============ -->
   <div class="panel">
     <h2 data-i18n="commitTitle">Buổi sáng — Commit 3 từ (1 giao dịch)</h2>
-    <p class="muted" data-i18n="commitIntro">Chọn 3 từ 4–8 chữ cái (trong wordlist) + 3 salt ngẫu nhiên. Trang tính commit = keccak256(bytes word + bytes32 salt) ngay trong trình duyệt, rồi gửi 1 giao dịch commitRounds cho cả 3 vòng.</p>
+    <p class="muted" data-i18n="commitIntro">Chọn 3 từ 4–8 chữ cái (trong file wordlist RIÊNG của bạn worker/wordlist-private.json — không public) + 3 salt ngẫu nhiên. Trang tính commit = keccak256(bytes word + bytes32 salt) ngay trong trình duyệt, rồi gửi 1 giao dịch commitRounds cho cả 3 vòng.</p>
     <div class="notice warn">
       <strong data-i18n="saltWarnTitle">Giữ salt cẩn thận.</strong>
       <span data-i18n="saltWarnText">Reveal cuối ngày cần đúng word + đúng salt. Lưu cả 3 cặp word/salt vào worker secrets (WORDS_JSON / SALTS_JSON) ngay sau khi commit — mất salt là vòng đó không reveal được, người chơi sẽ refund.</span>
@@ -88,8 +88,8 @@
 
   <!-- ============ SETTLE ============ -->
   <div class="panel">
-    <h2 data-i18n="settleTitle">Settle — chốt người thắng từng vòng</h2>
-    <p class="muted" data-i18n="settleIntro">Chọn ngày + vòng đã reveal. Trang đọc sự kiện GuessMade, liệt kê từng người chơi và lượt đoán của họ, tự gợi ý người thắng (đoán đúng từ, tính lượt đúng sớm nhất) — bạn vẫn phải tick xác nhận rồi mới gửi 1 giao dịch settle cho vòng đó. Vòng không có ai thắng: gửi settle với danh sách rỗng để 90% pool rollover sang ngày sau.</p>
+    <h2 data-i18n="settleTitle">Settle — sau 48h đăng ký thắng (ai cũng gọi được)</h2>
+    <p class="muted" data-i18n="settleIntro">Chọn ngày + vòng đã reveal. Người thắng tự đăng ký trên chain (claimWin) trong 48h sau reveal — trang này cho thấy ai đã đăng ký và điểm của họ. Hết 48h, AI CŨNG gửi được settle (không cần danh sách thắng): người đã đăng ký chia 90% theo điểm, vòng không ai đăng ký thì 90% tự rollover sang ngày sau.</p>
     <p>
       <label for="settle-round" data-i18n="settleRoundLabel">Vòng cần settle</label>
       <select id="settle-round">
@@ -101,7 +101,7 @@
     <p><button id="settle-load" type="button" class="secondary" data-i18n="loadGuesses">Tải lượt đoán của vòng</button></p>
     <div id="settle-list"><p class="empty">Chưa tải.</p></div>
     <p>
-      <button id="settle-send" type="button" data-i18n="sendSettle" disabled>Gửi settle (1 giao dịch / vòng)</button>
+      <button id="settle-send" type="button" data-i18n="sendSettle" disabled>Gửi settle (1 giao dịch / vòng, ai cũng gửi được)</button>
     </p>
     <p class="small" id="settle-status" role="status"></p>
   </div>
